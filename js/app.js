@@ -1,1 +1,81 @@
+// Belépési pont: adatréteg kiválasztása, útválasztás (#/week, #/day, #/settings), újrarajzolás adatváltozáskor.
+import { firebaseConfig, SETTINGS } from './config.js';
+import { deriveAll } from './calc.js';
+import { todayStr, mondayOf, isDate } from './util.js';
+import * as loginView from './views/login.js';
+import * as weekView from './views/week.js';
+import * as dayView from './views/day.js';
+import * as settingsView from './views/settings.js';
 
+const root = document.getElementById('app');
+const tabbar = document.getElementById('tabbar');
+
+const ctx = {
+  store: null,
+  derived: new Map(),
+  flash: null,
+  go(hash) { if (location.hash === hash) render(); else location.hash = hash; },
+  toast(type, text) { this.flash = [type, text]; },
+  takeFlash() { const f = this.flash; this.flash = null; return f; },
+};
+
+let current = null;   // az aktuális nézet modulja
+let lastKey = '';     // az aktuális útvonal (újrarajzolás eldöntéséhez)
+
+function route() {
+  const [, name = 'week', arg = ''] = (location.hash || '#/week').split('/');
+  if (name === 'day') return { view: dayView, tab: 'day', arg: isDate(arg) ? arg : todayStr() };
+  if (name === 'settings') return { view: settingsView, tab: 'settings', arg: '' };
+  return { view: weekView, tab: 'week', arg: mondayOf(isDate(arg) ? arg : todayStr()) };
+}
+
+function render(fromData = false) {
+  const s = ctx.store;
+  if (!s || !s.authReady) { root.innerHTML = '<div class="boot">Betöltés…</div>'; return; }
+
+  if (!s.user) {
+    tabbar.hidden = true;
+    if (current !== loginView) { current = loginView; lastKey = 'login'; root.className = ''; root.innerHTML = loginView.html(ctx); loginView.mount(root, ctx); }
+    return;
+  }
+  if (!s.loaded) { root.innerHTML = '<div class="boot">Adatok betöltése…</div>'; current = null; return; }
+
+  const r = route();
+  const key = `${r.tab}/${r.arg}`;
+  // Adatváltozáskor a félig kitöltött űrlapot nem rajzoljuk újra
+  if (fromData && key === lastKey && r.view.keepOnDataChange?.()) return;
+
+  const sameRoute = key === lastKey;
+  ctx.derived = deriveAll(s.days, s.prices, SETTINGS.defaultPrice);
+  current = r.view;
+  lastKey = key;
+  tabbar.hidden = false;
+  tabbar.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.tab === r.tab));
+  root.className = r.view.wide ? 'wide' : '';
+  const y = fromData && sameRoute ? window.scrollY : 0;
+  root.innerHTML = r.view.html(ctx, r.arg);
+  r.view.mount?.(root, ctx, r.arg);
+  window.scrollTo(0, y);
+}
+
+async function boot() {
+  try {
+    if (firebaseConfig.apiKey) {
+      const { createFirebaseStore } = await import('./store-firebase.js');
+      ctx.store = await createFirebaseStore(firebaseConfig);
+    } else {
+      const { createDemoStore } = await import('./store-demo.js');
+      ctx.store = await createDemoStore();
+    }
+  } catch (e) {
+    console.error(e);
+    root.innerHTML = `<div class="boot"><div class="msg err">Nem sikerült elindítani az alkalmazást. Ellenőrizd az internetkapcsolatot, majd töltsd újra.</div></div>`;
+    return;
+  }
+  ctx.store.onChange(() => render(true));
+  window.addEventListener('hashchange', () => render(false));
+  render(false);
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+boot();
