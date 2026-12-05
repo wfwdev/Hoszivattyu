@@ -32,6 +32,7 @@ function route() {
 function render(fromData = false) {
   const s = ctx.store;
   if (!s || !s.authReady) { root.innerHTML = '<div class="boot">Betöltés…</div>'; return; }
+  window.__hpBooted = true;
 
   if (!s.user) {
     tabbar.hidden = true;
@@ -69,7 +70,8 @@ async function boot() {
     }
   } catch (e) {
     console.error(e);
-    root.innerHTML = `<div class="boot"><div class="msg err">Nem sikerült elindítani az alkalmazást. Ellenőrizd az internetkapcsolatot, majd töltsd újra.</div></div>`;
+    window.__hpBooted = true;
+    root.innerHTML = `<div class="boot"><div class="msg err">Nem sikerült elindítani az alkalmazást (${String(e.message || e).replace(/</g, '&lt;')}). Ellenőrizd az internetkapcsolatot, majd töltsd újra.</div></div>`;
     return;
   }
   ctx.store.onChange(() => render(true));

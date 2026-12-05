@@ -1,24 +1,16 @@
 // ===== Beállítások =====
 
 // A Firebase-konzolból: Projekt beállításai → Általános → Saját alkalmazások → Webalkalmazás → SDK-beállítás (Config).
+// Csak az értékeket kell ide másolni – a konzol kódrészletének import- és initializeApp-sorait NEM.
 // Amíg az apiKey üres, az app DEMÓ módban fut: az adatok csak az adott böngészőben tárolódnak.
-// Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
-const firebaseConfig = {
-  apiKey: "AIzaSyA5B2gP7hKgJjI8R9vbz1qV3OrSS9J00uk",
-  authDomain: "hoszipka.firebaseapp.com",
-  projectId: "hoszipka",
-  storageBucket: "hoszipka.firebasestorage.app",
-  messagingSenderId: "776062715020",
-  appId: "1:776062715020:web:4a439b8eb39350a89ce7a9"
+export const firebaseConfig = {
+  apiKey: 'AIzaSyA5B2gP7hKgJjI8R9vbz1qV3OrSS9J00uk',
+  authDomain: 'hoszipka.firebaseapp.com',
+  projectId: 'hoszipka',
+  storageBucket: 'hoszipka.firebasestorage.app',
+  messagingSenderId: '776062715020',
+  appId: '1:776062715020:web:4a439b8eb39350a89ce7a9',
 };
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
 
 export const SETTINGS = {
   place: 'Bánd',

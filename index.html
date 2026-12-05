@@ -27,5 +27,29 @@
 </nav>
 
 <script type="module" src="js/app.js"></script>
+<script>
+// Hibakereső: ha az app 8 másodperc alatt sem indul el, kiírja, mi a gond (hiányzó fájl vagy kódhiba).
+setTimeout(async function () {
+  if (window.__hpBooted) return;
+  var app = document.getElementById('app');
+  var files = ['js/app.js', 'js/config.js', 'js/util.js', 'js/calc.js', 'js/state.js', 'js/seed.js', 'js/weather.js',
+    'js/store-firebase.js', 'js/store-demo.js', 'js/views/common.js', 'js/views/login.js', 'js/views/week.js',
+    'js/views/day.js', 'js/views/settings.js', 'css/app.css'];
+  var missing = [];
+  for (var i = 0; i < files.length; i++) {
+    try { var r = await fetch(files[i], { cache: 'no-store' }); if (!r.ok) missing.push(files[i] + ' (' + r.status + ')'); }
+    catch (e) { missing.push(files[i] + ' (nem elérhető)'); }
+  }
+  var msg;
+  if (missing.length) {
+    msg = '<b>Hiányzó fájlok a szerveren:</b><br>' + missing.join('<br>');
+  } else {
+    try { await import('./js/config.js?' + Date.now()); msg = 'A fájlok megvannak, de az indítás elakadt. Töltsd újra az oldalt.'; }
+    catch (e) { msg = '<b>Hiba a config.js-ben:</b><br>' + String(e.message || e).replace(/</g, '&lt;') +
+      '<br><br>Gyakori ok: telefonon szerkesztve az aposztrófok kunkorira (’) cserélődnek – egyenes \' kell.'; }
+  }
+  app.innerHTML = '<div class="boot"><div class="msg err" style="font-weight:400">' + msg + '</div></div>';
+}, 8000);
+</script>
 </body>
 </html>
