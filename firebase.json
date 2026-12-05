@@ -1,0 +1,15 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "hosting": {
+    "public": ".",
+    "ignore": ["firebase.json", "firestore.rules", "README.md", "test/**", ".git/**", ".github/**", "**/.*", "**/node_modules/**"],
+    "headers": [
+      {
+        "source": "**/@(sw.js|index.html)",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+rules_version = '2';
+
+// Csak a saját fiókod olvashat és írhat.
+// A felhasználói azonosítót (UID) a Firebase-konzolban látod: Authentication → Users → User UID.
+// (Az app első belépéskor ki is írja, ha még nincs beállítva.)
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner() {
+      return request.auth != null && request.auth.uid == 'IDE_JON_A_UID';
+    }
+    match /{document=**} {
+      allow read, write: if isOwner();
+    }
+  }
+}
