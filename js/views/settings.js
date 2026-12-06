@@ -39,6 +39,17 @@ export function html(ctx) {
   </div>
 
   <div class="card">
+    <h2>Adatok betöltése</h2>
+    <p class="muted" style="margin-top:0">Korábbi adatok betöltése JSON-fájlból (pl. a táblázatból átalakított vagy egy korábbi mentés).</p>
+    <input type="file" id="importFile" accept=".json,application/json" style="font-size:15px">
+    <label style="display:flex;gap:8px;align-items:center;margin:10px 0;font-size:.9rem">
+      <input type="checkbox" id="importOverwrite" style="width:auto"> Meglévő napok felülírása
+    </label>
+    <div id="importInfo"></div>
+    <button class="block primary" id="importBtn" disabled>Betöltés</button>
+  </div>
+
+  <div class="card">
     <h2>Telepítés a telefonra</h2>
     <ol class="steps">
       <li><b>iPhone (Safari):</b> Megosztás → „Főképernyőhöz adás”.</li>
@@ -84,6 +95,38 @@ export function mount(root, ctx) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
+  // ---- Betöltés ----
+  let importData = null;
+  const info = root.querySelector('#importInfo');
+  const importBtn = root.querySelector('#importBtn');
+  const showInfo = (cls, text) => { info.innerHTML = `<div class="msg ${cls}" style="font-weight:400">${text}</div>`; };
+  root.querySelector('#importFile').addEventListener('change', async e => {
+    importData = null; importBtn.disabled = true; info.innerHTML = '';
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      importData = JSON.parse(await file.text());
+      const days = Object.keys(importData.days || {}).sort();
+      if (!days.length) throw new Error('A fájlban nincs egyetlen nap sem.');
+      const existing = days.filter(d => s.days.has(d)).length;
+      showInfo('warn', `${days.length} nap (${esc(days[0])} – ${esc(days.at(-1))}), ${Object.keys(importData.weeks || {}).length} heti program.`
+        + (existing ? ` Ebből ${existing} nap már szerepel az adatbázisban.` : ''));
+      importBtn.disabled = false;
+    } catch (err) {
+      showInfo('err', esc(err.message.startsWith('Unexpected') ? 'A fájl nem olvasható JSON.' : err.message));
+    }
+  });
+  importBtn.addEventListener('click', () => {
+    if (!importData) return;
+    try {
+      const c = s.importData(importData, root.querySelector('#importOverwrite').checked);
+      ctx.toast('ok', `Betöltve: ${c.days} nap, ${c.weeks} heti program, ${c.prices} ár.` + (c.skipped ? ` Kihagyva (már megvolt): ${c.skipped}.` : ''));
+      ctx.go('#/week');
+    } catch (err) {
+      showInfo('err', esc(err.message));
+    }
+  });
+
   root.querySelector('#logoutBtn').addEventListener('click', () => {
     if (s.demo && !confirm('Visszaállítod a demó adatokat?')) return;
     s.signOut();

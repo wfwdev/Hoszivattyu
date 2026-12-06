@@ -37,8 +37,12 @@ export function deriveAll(days, prices, fallbackPrice = null) {
     // COP-ok: előállítás / fogyasztás
     m.heatCop = hk > 0 && ho !== null ? ho / hk : null;
     m.waterCop = wk > 0 && wo !== null ? wo / wk : null;
-    m.totKwh = hk === null && wk === null ? null : (hk ?? 0) + (wk ?? 0);
-    m.totOut = ho === null && wo === null ? null : (ho ?? 0) + (wo ?? 0);
+    // Összesen: ha külön be van írva (régi, importált napok), az számít; különben fűtés + víz
+    const sumK = hk === null && wk === null ? null : (hk ?? 0) + (wk ?? 0);
+    const sumO = ho === null && wo === null ? null : (ho ?? 0) + (wo ?? 0);
+    m.totKwh = n(r.totKwh) ?? sumK;
+    m.totOut = n(r.totOut) ?? sumO;
+    m.legacy = n(r.totKwh) !== null;
     m.totCop = m.totKwh > 0 && m.totOut !== null ? m.totOut / m.totKwh : null;
 
     // Fokonap (a táblázat képlete): fűtési fogyasztás / (benti átlag + |kinti átlag|)

@@ -1,7 +1,7 @@
 // Firebase-adatréteg: e-mail + jelszavas belépés, Firestore helyi (offline) gyorsítótárral és élő szinkronnal.
 // Az írások azonnal megjelennek a felületen; ha nincs hálózat, a Firestore később automatikusan feltölti őket.
 import { FIREBASE_VERSION } from './config.js';
-import { createState, cleanDay } from './state.js';
+import { createState, cleanDay, planImport } from './state.js';
 
 const CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}`;
 
@@ -72,6 +72,15 @@ export async function createFirebaseStore(cfg) {
       : F.deleteDoc(F.doc(db, 'weeks', id))),
     savePrice: (validFrom, price) => write(F.setDoc(F.doc(db, 'prices', validFrom), { price })),
     deletePrice: validFrom => write(F.deleteDoc(F.doc(db, 'prices', validFrom))),
+    importData: (data, overwrite) => {
+      const ops = planImport(s, data, overwrite);
+      for (let i = 0; i < ops.list.length; i += 400) {   // egy köteg legfeljebb 500 írás lehet
+        const batch = F.writeBatch(db);
+        ops.list.slice(i, i + 400).forEach(([col, id, body]) => batch.set(F.doc(db, col, id), body));
+        write(batch.commit());
+      }
+      return ops.count;
+    },
   });
   return s;
 }

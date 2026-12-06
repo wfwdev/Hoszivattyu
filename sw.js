@@ -1,7 +1,7 @@
 // Service worker: az app váza a telefonon tárolódik, így azonnal indul és offline is megnyílik.
 // Az adatokat a Firestore saját offline gyorsítótára kezeli.
 // Új verzió kiadásakor növeld a VERSION értékét – a következő indításkor frissül.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `shell-${VERSION}`;
 const LIBS = 'libs'; // a Firebase SDK verziózott URL-ről jön, nem kell verziózni
 

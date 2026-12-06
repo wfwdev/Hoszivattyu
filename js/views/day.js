@@ -91,6 +91,7 @@ export function html(ctx, date) {
     ${sections}
     <div class="card">
       <h2>Számolt értékek</h2>
+      ${rec?.totKwh != null || rec?.totOut != null ? `<p class="muted" style="margin:0 0 10px">Importált nap: az összesen-értéket a táblázatból vette át (${fmt(rec.totKwh)} kWh / ${fmt(rec.totOut)} kWh). Ha a fűtés vagy a víz mezőit módosítod, onnantól azok összegével számol.</p>` : ''}
       <div class="preview">
         <div><small>Összes fogyasztás</small><b id="p-totKwh">–</b></div>
         <div><small>COP összesen</small><b id="p-totCop">–</b></div>
@@ -156,6 +157,9 @@ export function mount(root, ctx, date) {
       if (Number.isNaN(v)) bad.push(f);
       data[f] = Number.isNaN(v) ? null : v;
     }
+    // Importált napok külön beírt összesen-értéke megmarad, amíg a fűtés/víz mezőkön nem változtatsz
+    if (rec?.totKwh != null && data.heatKwh === (rec.heatKwh ?? null) && data.waterKwh === (rec.waterKwh ?? null)) data.totKwh = rec.totKwh;
+    if (rec?.totOut != null && data.heatOut === (rec.heatOut ?? null) && data.waterOut === (rec.waterOut ?? null)) data.totOut = rec.totOut;
     Object.assign(data, manualWx
       ? { wxAuto: data.tOut === null ? null : false, tOutMin: null, tOutMax: null, wxFull: null, wxAt: null }
       : { wxAuto: data.tOut === null ? null : true, ...wxExtra });

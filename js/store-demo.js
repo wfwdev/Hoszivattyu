@@ -1,6 +1,6 @@
 // Demó-adatréteg: ugyanaz a felület, mint a Firebase-esé, de az adatok a böngésző localStorage-ében vannak.
 // Akkor fut, ha a config.js-ben még nincs kitöltve a Firebase-beállítás.
-import { createState, cleanDay } from './state.js';
+import { createState, cleanDay, planImport } from './state.js';
 import { SEED_DAYS, SEED_WEEKS, SEED_PRICES } from './seed.js';
 
 const KEY = 'hoszivattyu-demo-v1';
@@ -39,6 +39,16 @@ export async function createDemoStore() {
     saveWeek: (id, program) => { if (program) data.weeks[id] = { program }; else delete data.weeks[id]; sync(); },
     savePrice: (validFrom, price) => { data.prices = data.prices.filter(p => p.validFrom !== validFrom).concat({ validFrom, price }); sync(); },
     deletePrice: validFrom => { data.prices = data.prices.filter(p => p.validFrom !== validFrom); sync(); },
+    importData: (imp, overwrite) => {
+      const ops = planImport(s, imp, overwrite);
+      for (const [col, id, body] of ops.list) {
+        if (col === 'days') data.days[id] = body;
+        else if (col === 'weeks') data.weeks[id] = { program: body.program };
+        else data.prices = data.prices.filter(p => p.validFrom !== id).concat({ validFrom: id, price: body.price });
+      }
+      sync();
+      return ops.count;
+    },
   });
   sync();
   return s;
