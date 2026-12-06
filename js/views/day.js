@@ -1,7 +1,7 @@
 // Napi rögzítés: kézzel beírt mezők, automatikus kinti időjárás, élő számolt értékek, ellenőrzés mentés előtt.
 import { deriveAll } from '../calc.js';
 import { SETTINGS } from '../config.js';
-import { addDays, todayStr, mondayOf, huDay, huWeekday, fmt, fmtSigned, parseNum, toInput, esc } from '../util.js';
+import { addDays, todayStr, nowStr, fmtT, mondayOf, huDay, huWeekday, fmt, fmtSigned, parseNum, toInput, esc } from '../util.js';
 import { fetchDayWeather } from '../weather.js';
 import { banners } from './common.js';
 
@@ -24,7 +24,7 @@ const SECTIONS = [
     ['waterKwh', 'Fogyasztás', null, 'kWh', 'decimal'],
     ['waterOut', 'Előállítás', null, 'kWh', 'decimal'],
   ]],
-  ['Számlálók (összesített)', null, [
+  ['Számlálók (összesített)', 'readAt', [
     ['starts', 'Be/Ki számláló', 'prev', '', 'numeric'],
     ['hours', 'Üzemóra', 'prev', 'óra', 'numeric'],
     ['patronHeat', 'Patron – fűtés', 'prev', 'kWh', 'decimal'],
@@ -70,7 +70,9 @@ export function html(ctx, date) {
 
   const sections = SECTIONS.map(([title, live, fields]) => `
     <div class="card">
-      <div class="sec-h"><h2>${title}</h2>${live ? `<span class="live">COP <b id="live-${live}">–</b></span>` : ''}</div>
+      <div class="sec-h"><h2>${title}</h2>${live === 'readAt'
+        ? `<label class="live" style="display:flex;align-items:center;gap:6px">leolvasva <input type="time" name="readAt" value="${esc(rec?.readAt || SETTINGS.readTime)}" style="width:auto;padding:4px 6px;font-size:15px"></label>`
+        : live ? `<span class="live">COP <b id="live-${live}">–</b></span>` : ''}</div>
       ${fields.map(row).join('')}
       ${title === 'Hőmérséklet' ? `<div class="wx"><span id="wxStatus"></span><button type="button" class="link" id="wxBtn">↻ Automatikus</button></div>` : ''}
     </div>`).join('');
@@ -89,6 +91,10 @@ export function html(ctx, date) {
   <div id="formErr"></div>
   <form id="dayForm" autocomplete="off" novalidate>
     ${sections}
+    <div class="card">
+      <div class="sec-h"><h2>Termosztát</h2><a class="live" href="#/change">+ váltás</a></div>
+      <p id="thermoLine" class="muted" style="margin:0"></p>
+    </div>
     <div class="card">
       <h2>Számolt értékek</h2>
       ${rec?.totKwh != null || rec?.totOut != null ? `<p class="muted" style="margin:0 0 10px">Importált nap: az összesen-értéket a táblázatból vette át (${fmt(rec.totKwh)} kWh / ${fmt(rec.totOut)} kWh). Ha a fűtés vagy a víz mezőit módosítod, onnantól azok összegével számol.</p>` : ''}
@@ -149,7 +155,7 @@ export function mount(root, ctx, date) {
 
   // ---- Űrlap → rekord ----
   function collect() {
-    const data = { note: form.note.value.trim() };
+    const data = { note: form.note.value.trim(), readAt: form.readAt.value && form.readAt.value !== SETTINGS.readTime ? form.readAt.value : null };
     const bad = [];
     for (const f of NUM_FIELDS) {
       const v = parseNum(form[f].value);
@@ -171,8 +177,13 @@ export function mount(root, ctx, date) {
     const { data } = collect();
     const tmp = new Map(s.days);
     tmp.set(date, data);
-    const m = deriveAll(tmp, s.prices, SETTINGS.defaultPrice).get(date);
+    const m = deriveAll(tmp, s.prices, SETTINGS.defaultPrice, { changes: s.changes, readTime: SETTINGS.readTime, now: nowStr() }).get(date);
     const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+    const th = m.thermoDay;
+    $('#thermoLine').innerHTML = th
+      ? th.segs.map(x => `${x.from}–${x.to}: <b>${fmtT(x.v)} °C</b>`).join(' · ') + (th.changed ? ` · átl. ${fmt(th.avg)} °C` : '')
+        + (m.thermoRead && m.readFrom ? `<br>Leolvasási időszak (${huDay(m.readFrom.slice(0, 10))} ${m.readFrom.slice(11)} – ${m.readTo.slice(11)}): átl. ${fmt(m.thermoRead.avg)} °C` : '')
+      : 'Nincs rögzített termosztát-beállítás erre a napra. A Váltás fülön tudod megadni.';
     set('#live-heatCop', fmt(m.heatCop, 2));
     set('#live-waterCop', fmt(m.waterCop, 2));
     set('#p-totKwh', m.totKwh === null ? '–' : fmt(m.totKwh) + ' kWh');

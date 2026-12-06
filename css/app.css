@@ -185,3 +185,19 @@ a.drow .dmiss { grid-column: 2 / 4; color: var(--accent); font-size: .85rem; }
 .dd .btn { margin-top: 10px; padding: 9px; font-size: .9rem; }
 .prog-sum { display: flex; flex-direction: column; gap: 2px; margin-top: 0 !important; color: var(--text) !important; }
 .prog-sum span { color: var(--text-2); font-size: .85rem; }
+
+/* Váltás */
+.seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--sub); border-radius: 12px; padding: 3px; }
+.seg label { position: relative; text-align: center; }
+.seg input { position: absolute; opacity: 0; left: 0; top: 0; width: 1px; height: 1px; padding: 0; margin: 0; border: 0; pointer-events: none; }
+.seg span { display: block; padding: 9px; border-radius: 10px; font-weight: 500; color: var(--text-2); cursor: pointer; }
+.seg input:checked + span { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chipbtn { padding: 7px 12px; border-radius: 999px; font-size: .9rem; }
+.cur small { display: block; color: var(--text-2); font-size: .8rem; }
+.cur b { display: block; font-size: 2rem; font-weight: 700; }
+.cur span { color: var(--text-2); font-size: .85rem; }
+.cta { gap: 8px; }
+.dgrid .wide { grid-column: 1 / -1; }
+.dgrid .wide b b { font-weight: 650; }
+.dgrid small .per { color: var(--text-3); }

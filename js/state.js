@@ -12,6 +12,7 @@ export function createState() {
     days: new Map(),    // 'ÉÉÉÉ-HH-NN' → nyers napi rekord
     weeks: new Map(),   // hétfő dátuma → { program }
     prices: [],         // [{ validFrom, price }] dátum szerint rendezve
+    changes: new Map(), // azonosító → { at: 'ÉÉÉÉ-HH-NNTÓÓ:PP', type: 'termosztat'|'egyeb', value, note }
     onChange(fn) { listeners.add(fn); },
     emit() { listeners.forEach(fn => fn()); },
     fail(err) {
@@ -26,7 +27,7 @@ export function createState() {
 
 /** Napi rekord tisztítása mentés előtt: csak az ismert mezők, üres → null */
 export const DAY_FIELDS = ['tIn', 'tOut', 'tOutMin', 'tOutMax', 'hum', 'wxAuto', 'wxFull', 'wxAt',
-  'heatKwh', 'heatOut', 'waterKwh', 'waterOut', 'totKwh', 'totOut', 'patronHeat', 'patronWater', 'starts', 'hours', 'note'];
+  'heatKwh', 'heatOut', 'waterKwh', 'waterOut', 'totKwh', 'totOut', 'patronHeat', 'patronWater', 'starts', 'hours', 'readAt', 'note'];
 export function cleanDay(data) {
   const out = {};
   for (const k of DAY_FIELDS) {
@@ -57,6 +58,11 @@ export function planImport(s, data, overwrite = false) {
     if (!overwrite && s.weeks.has(id)) { count.skipped++; continue; }
     list.push(['weeks', id, { program: String(w.program), updatedAt: Date.now() }]); count.weeks++;
   }
+  for (const [id, c] of Object.entries(data.changes || {})) {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(c?.at || '')) continue;
+    if (!overwrite && s.changes.has(id)) { count.skipped++; continue; }
+    list.push(['changes', id, cleanChange(c)]); count.changes = (count.changes || 0) + 1;
+  }
   for (const p of data.prices || []) {
     if (!isDate(p?.validFrom) || !(Number(p.price) >= 0)) continue;
     if (!overwrite && s.prices.some(x => x.validFrom === p.validFrom)) { count.skipped++; continue; }
@@ -64,3 +70,12 @@ export function planImport(s, data, overwrite = false) {
   }
   return { list, count };
 }
+
+/** Beállítás-váltás tisztítása mentés előtt */
+export function cleanChange(c) {
+  const type = c.type === 'egyeb' ? 'egyeb' : 'termosztat';
+  const value = type === 'termosztat' ? Number(c.value) : String(c.value ?? '').trim();
+  return { at: c.at, type, value: type === 'termosztat' && !Number.isFinite(value) ? null : value,
+           note: String(c.note ?? '').trim(), updatedAt: Date.now() };
+}
+export const changeId = c => `${c.at}_${c.type === 'egyeb' ? 'egyeb' : 'termosztat'}`;

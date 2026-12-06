@@ -87,6 +87,7 @@ export function mount(root, ctx) {
       exportedAt: new Date().toISOString(),
       days: Object.fromEntries([...s.days].sort(([a], [b]) => a.localeCompare(b))),
       weeks: Object.fromEntries(s.weeks),
+      changes: Object.fromEntries(s.changes),
       prices: s.prices,
     };
     const a = document.createElement('a');

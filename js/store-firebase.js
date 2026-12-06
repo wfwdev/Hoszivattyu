@@ -1,7 +1,7 @@
 // Firebase-adatréteg: e-mail + jelszavas belépés, Firestore helyi (offline) gyorsítótárral és élő szinkronnal.
 // Az írások azonnal megjelennek a felületen; ha nincs hálózat, a Firestore később automatikusan feltölti őket.
 import { FIREBASE_VERSION } from './config.js';
-import { createState, cleanDay, planImport } from './state.js';
+import { createState, cleanDay, planImport, cleanChange, changeId } from './state.js';
 
 const CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}`;
 
@@ -22,7 +22,7 @@ export async function createFirebaseStore(cfg) {
   let unsubs = [];
   const stop = () => { unsubs.forEach(u => u()); unsubs = []; };
   const loadedParts = new Set();
-  const partLoaded = name => { loadedParts.add(name); if (loadedParts.size === 3) s.loaded = true; };
+  const partLoaded = name => { loadedParts.add(name); if (loadedParts.size === 4) s.loaded = true; };
 
   A.onAuthStateChanged(auth, user => {
     stop();
@@ -31,7 +31,7 @@ export async function createFirebaseStore(cfg) {
     s.authReady = true;
     s.loaded = false;
     s.error = null;
-    s.days = new Map(); s.weeks = new Map(); s.prices = [];
+    s.days = new Map(); s.weeks = new Map(); s.prices = []; s.changes = new Map();
 
     if (user) {
       unsubs.push(F.onSnapshot(F.collection(db, 'days'), { includeMetadataChanges: true }, snap => {
@@ -54,6 +54,12 @@ export async function createFirebaseStore(cfg) {
         partLoaded('prices');
         s.emit();
       }, e => s.fail(e)));
+
+      unsubs.push(F.onSnapshot(F.collection(db, 'changes'), snap => {
+        s.changes = new Map(snap.docs.map(d => [d.id, d.data()]));
+        partLoaded('changes');
+        s.emit();
+      }, e => s.fail(e)));
     }
     s.emit();
   });
@@ -72,6 +78,8 @@ export async function createFirebaseStore(cfg) {
       : F.deleteDoc(F.doc(db, 'weeks', id))),
     savePrice: (validFrom, price) => write(F.setDoc(F.doc(db, 'prices', validFrom), { price })),
     deletePrice: validFrom => write(F.deleteDoc(F.doc(db, 'prices', validFrom))),
+    saveChange: c => { const body = cleanChange(c); write(F.setDoc(F.doc(db, 'changes', changeId(body)), body)); },
+    deleteChange: id => write(F.deleteDoc(F.doc(db, 'changes', id))),
     importData: (data, overwrite) => {
       const ops = planImport(s, data, overwrite);
       for (let i = 0; i < ops.list.length; i += 400) {   // egy köteg legfeljebb 500 írás lehet

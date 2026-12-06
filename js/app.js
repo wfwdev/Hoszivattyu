@@ -1,11 +1,12 @@
 // Belépési pont: adatréteg kiválasztása, útválasztás (#/week, #/day, #/settings), újrarajzolás adatváltozáskor.
 import { firebaseConfig, SETTINGS } from './config.js';
 import { deriveAll } from './calc.js';
-import { todayStr, mondayOf, isDate } from './util.js';
+import { todayStr, nowStr, mondayOf, isDate } from './util.js';
 import * as loginView from './views/login.js';
 import * as weekView from './views/week.js';
 import * as dayView from './views/day.js';
 import * as settingsView from './views/settings.js';
+import * as changeView from './views/change.js';
 
 const root = document.getElementById('app');
 const tabbar = document.getElementById('tabbar');
@@ -26,6 +27,7 @@ function route() {
   const [, name = 'week', arg = ''] = (location.hash || '#/week').split('/');
   if (name === 'day') return { view: dayView, tab: 'day', arg: isDate(arg) ? arg : todayStr() };
   if (name === 'settings') return { view: settingsView, tab: 'settings', arg: '' };
+  if (name === 'change') return { view: changeView, tab: 'change', arg: '' };
   return { view: weekView, tab: 'week', arg: mondayOf(isDate(arg) ? arg : todayStr()) };
 }
 
@@ -47,7 +49,7 @@ function render(fromData = false) {
   if (fromData && key === lastKey && r.view.keepOnDataChange?.()) return;
 
   const sameRoute = key === lastKey;
-  ctx.derived = deriveAll(s.days, s.prices, SETTINGS.defaultPrice);
+  ctx.derived = deriveAll(s.days, s.prices, SETTINGS.defaultPrice, { changes: s.changes, readTime: SETTINGS.readTime, now: nowStr() });
   current = r.view;
   lastKey = key;
   tabbar.hidden = false;

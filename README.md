@@ -23,6 +23,11 @@ A kinti átlaghőmérséklet és a páratartalom automatikusan jön az Open-Mete
 - `days/{ÉÉÉÉ-HH-NN}` – egy nap: `tIn`, `tOut`, `tOutMin`, `tOutMax`, `hum`, `wxAuto`, `wxFull`, `heatKwh`, `heatOut`, `waterKwh`, `waterOut`, `patronHeat`, `patronWater` (összesített), `starts` (Be/Ki össz), `hours` (üzemóra össz), `note`
 - `weeks/{hétfő dátuma}` – `program` (heti beállítás)
 - `prices/{érvényesség kezdete}` – `price` (Ft/kWh)
+- `changes/{időpont}_{típus}` – beállítás-váltás: `at` ('ÉÉÉÉ-HH-NNTÓÓ:PP'), `type` (`termosztat` | `egyeb`), `value`, `note`
+
+A napi rekordban a `readAt` a számlálók leolvasási ideje (alapból 20:00, a `config.js`-ben állítható). A napi kapcsolásszám
+és üzemóra így a két leolvasás közötti időszakra vonatkozik (pl. előző nap 20:00 → aznap 20:00), és az app kiírja,
+mennyi volt közben a termosztát időarányos átlaga.
 
 Csak a beírt értékek tárolódnak; minden más (COP, fokonap, napi különbségek, költség) számolt.
 

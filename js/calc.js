@@ -1,5 +1,5 @@
 // Minden számított érték egy helyen – ugyanazok a képletek, mint a táblázatban.
-import { daysBetween } from './util.js';
+import { daysBetween, addDays } from './util.js';
 
 const n = v => (v === null || v === undefined || v === '' ? null : Number(v));
 const avg = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null);
@@ -11,6 +11,57 @@ export function priceFor(prices, date, fallback = null) {
   return p;
 }
 
+// ---------- Termosztát-idővonal ----------
+// Időpontok helyi időben, 'ÉÉÉÉ-HH-NNTÓÓ:PP' formában; percre számolunk (a nyári/téli óraátállítást figyelmen kívül hagyva).
+const toMin = s => {
+  const [d, t = '00:00'] = s.split('T');
+  const [y, mo, dd] = d.split('-').map(Number);
+  const [h, mi] = t.split(':').map(Number);
+  return Date.UTC(y, mo - 1, dd, h, mi) / 60000;
+};
+const hhmm = m => { const x = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+
+/** A termosztát-váltások időrendben */
+export function thermoEvents(changes) {
+  return [...(changes?.values?.() ?? [])]
+    .filter(c => c.type === 'termosztat' && c.at && c.value !== null && Number.isFinite(Number(c.value)))
+    .map(c => ({ t: toMin(c.at), at: c.at, v: Number(c.value) }))
+    .sort((a, b) => a.t - b.t);
+}
+
+/**
+ * Egy időszak (from → to) termosztát-szakaszai és időarányos átlaga.
+ * @returns {null | { segs: Array<{from:string,to:string,v:number,hours:number}>, avg, min, max, changed }}
+ */
+export function thermoBetween(events, from, to) {
+  const a = toMin(from), b = toMin(to);
+  if (!events.length || b <= a) return null;
+  let cur = null, i = 0;
+  while (i < events.length && events[i].t <= a) cur = events[i++].v;
+  const raw = [];
+  let start = a;
+  for (; i < events.length && events[i].t < b; i++) {
+    raw.push({ s: start, e: events[i].t, v: cur });
+    cur = events[i].v; start = events[i].t;
+  }
+  raw.push({ s: start, e: b, v: cur });
+  // Ismeretlen (az első váltás előtti) részek kihagyása, azonos egymás utániak összevonása
+  const segs = [];
+  for (const r of raw) {
+    if (r.v === null || r.e <= r.s) continue;
+    const last = segs[segs.length - 1];
+    if (last && last.v === r.v && last.e === r.s) last.e = r.e; else segs.push({ ...r });
+  }
+  if (!segs.length) return null;
+  const mins = segs.reduce((s, x) => s + (x.e - x.s), 0);
+  return {
+    segs: segs.map(x => ({ from: hhmm(x.s), to: x.e - x.s >= 1440 && x.e % 1440 === x.s % 1440 ? hhmm(x.e) : (x.e === b && x.e % 1440 === 0 ? '24:00' : hhmm(x.e)), v: x.v, hours: (x.e - x.s) / 60 })),
+    avg: segs.reduce((s, x) => s + x.v * (x.e - x.s), 0) / mins,
+    min: Math.min(...segs.map(x => x.v)), max: Math.max(...segs.map(x => x.v)),
+    changed: segs.length > 1,
+  };
+}
+
 /**
  * A teljes napsorból kiszámolja a napi mutatókat. A napi különbségek (Be/Ki, üzemóra, patron)
  * az előző rögzített naphoz képest számolódnak, ezért mindig a teljes sort kell átadni.
@@ -18,10 +69,13 @@ export function priceFor(prices, date, fallback = null) {
  * @param {Array<{validFrom:string, price:number}>} prices  dátum szerint rendezve
  * @returns {Map<string, object>} dátum → számított sor
  */
-export function deriveAll(days, prices, fallbackPrice = null) {
+export function deriveAll(days, prices, fallbackPrice = null, opts = {}) {
+  const events = thermoEvents(opts.changes);
+  const readTime = opts.readTime || '20:00';
+  const now = opts.now || null; // a mai nap idővonala csak eddig tart
   const out = new Map();
   const dates = [...days.keys()].sort();
-  let prevC = null;          // utolsó nap, ahol a Be/Ki és az üzemóra is megvan
+  let prevC = null;          // utolsó nap, ahol a Be/Ki és az üzemóra is megvan (+ leolvasás ideje)
   let prevMin = null;        // előző perc/kapcsolás érték
   let prevPH = null, prevPW = null; // patron számlálók utolsó értéke
 
@@ -55,9 +109,15 @@ export function deriveAll(days, prices, fallbackPrice = null) {
 
     // Számlálók
     m.startsDay = m.hoursDay = m.perHour = m.minPerStart = m.change = m.startsPerHourTotal = null;
+    m.thermoRead = m.readFrom = m.readTo = m.readAt = null;
     m.span = 1;
     if (m.starts !== null && m.hours !== null) {
+      m.readAt = r.readAt || readTime;
       if (prevC) {
+        // A kapcsolások a két leolvasás közötti időszakra vonatkoznak (pl. előző nap 20:00 → aznap 20:00)
+        m.readFrom = `${prevC.date}T${prevC.readAt}`;
+        m.readTo = `${date}T${m.readAt}`;
+        m.thermoRead = thermoBetween(events, m.readFrom, m.readTo);
         m.startsDay = m.starts - prevC.starts;
         m.hoursDay = m.hours - prevC.hours;
         m.perHour = m.hoursDay > 0 ? m.startsDay / m.hoursDay : null;
@@ -66,7 +126,7 @@ export function deriveAll(days, prices, fallbackPrice = null) {
       m.minPerStart = m.starts > 0 ? (m.hours * 60) / m.starts : null;
       m.startsPerHourTotal = m.hours > 0 ? m.starts / m.hours : null;
       if (m.minPerStart !== null && prevMin) m.change = ((m.minPerStart - prevMin) / prevMin) * 100;
-      prevC = { date, starts: m.starts, hours: m.hours };
+      prevC = { date, starts: m.starts, hours: m.hours, readAt: m.readAt };
       prevMin = m.minPerStart;
     }
 
@@ -75,6 +135,11 @@ export function deriveAll(days, prices, fallbackPrice = null) {
     m.patronWaterDay = m.patronWater !== null && prevPW !== null ? m.patronWater - prevPW : null;
     if (m.patronHeat !== null) prevPH = m.patronHeat;
     if (m.patronWater !== null) prevPW = m.patronWater;
+
+    // Termosztát a naptári napon (a mai napon csak a mostani időpontig)
+    let dayEnd = `${addDays(date, 1)}T00:00`;
+    if (now && now < dayEnd) dayEnd = now;
+    m.thermoDay = dayEnd > `${date}T00:00` ? thermoBetween(events, `${date}T00:00`, dayEnd) : null;
 
     out.set(date, m);
   }

@@ -22,6 +22,7 @@
   <div>
     <a href="#/week" data-tab="week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Hét</a>
     <a href="#/day" data-tab="day" class="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>Rögzítés</a>
+    <a href="#/change" data-tab="change"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M17 5h4M17 9h3"/></svg>Váltás</a>
     <a href="#/settings" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Beállítások</a>
   </div>
 </nav>
@@ -34,7 +35,7 @@ setTimeout(async function () {
   var app = document.getElementById('app');
   var files = ['js/app.js', 'js/config.js', 'js/util.js', 'js/calc.js', 'js/state.js', 'js/seed.js', 'js/weather.js',
     'js/store-firebase.js', 'js/store-demo.js', 'js/views/common.js', 'js/views/login.js', 'js/views/week.js',
-    'js/views/day.js', 'js/views/settings.js', 'css/app.css'];
+    'js/views/day.js', 'js/views/settings.js', 'js/views/change.js', 'css/app.css'];
   var missing = [];
   for (var i = 0; i < files.length; i++) {
     try { var r = await fetch(files[i], { cache: 'no-store' }); if (!r.ok) missing.push(files[i] + ' (' + r.status + ')'); }

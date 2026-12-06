@@ -1,8 +1,8 @@
 // Heti áttekintés.
 // Telefonon: összesítő (költség kiemelve, összevetés az előző héttel) + napok listája, legfrissebb felül,
 // koppintásra lenyíló részletekkel. Nagy képernyőn: a táblázat összes oszlopa, szintén legfrissebb felül.
-import { summarize } from '../calc.js';
-import { addDays, todayStr, huDay, huWeekday, isoWeek, fmt, fmtSigned, esc } from '../util.js';
+import { summarize, thermoEvents, thermoBetween } from '../calc.js';
+import { addDays, todayStr, nowStr, fmtT, huDay, huWeekday, isoWeek, fmt, fmtSigned, esc } from '../util.js';
 import { refreshPendingWeather } from '../weather.js';
 import { banners, syncStatus } from './common.js';
 
@@ -44,6 +44,9 @@ export function html(ctx, ws) {
   const shown = dates.map((d, i) => [d, rows[i]]).filter(([d]) => d <= today).reverse();
   const maxKwh = Math.max(1, ...rows.filter(Boolean).map(m => m.totKwh ?? 0));
 
+  const segText = t => t.segs.map(x => `${x.from}–${x.to} <b>${fmtT(x.v)}°</b>`).join(' · ');
+  const weekThermo = thermoBetween(thermoEvents(ctx.store.changes), `${ws}T00:00`, [`${addDays(we, 1)}T00:00`, nowStr()].sort()[0]);
+
   const dayRow = (d, m) => {
     const name = d === today ? 'Ma' : huWeekday(d);
     const sub = `${huDay(d)}${m && m.tOut !== null ? ` · ${fmt(m.tOut)}°` : ''}`;
@@ -60,7 +63,9 @@ export function html(ctx, ws) {
     }
     item('Hőmérséklet', `${m.tIn !== null ? fmt(m.tIn) + '° bent' : '– bent'} · ${m.tOut !== null ? fmt(m.tOut) + '° kint' : '– kint'}`);
     item('Fokonap', fmt(m.fokonap, 2) + (m.fokonap !== null ? ' kWh/°C' : ''));
-    if (m.startsDay !== null) item('Kapcsolás', `${m.startsDay} db · ${m.hoursDay} üzemóra${m.span > 1 ? ` (${m.span} nap)` : ''}`);
+    if (m.thermoDay) det.push(`<div class="wide"><small>Termosztát${m.thermoDay.changed ? ` · átl. ${fmt(m.thermoDay.avg)} °C` : ''}</small><b>${segText(m.thermoDay)}</b></div>`);
+    if (m.startsDay !== null) item(`Kapcsolás <span class="per">${m.readFrom ? `${m.readFrom.slice(11)} – ${m.readTo.slice(11)}${m.span > 1 ? ` (${m.span} nap)` : ''}` : ''}</span>`,
+      `${m.startsDay} db · ${m.hoursDay} üzemóra${m.thermoRead ? ` · cél átl. ${fmt(m.thermoRead.avg)}°` : ''}`);
     if (m.perHour !== null || m.minPerStart !== null) item('Ritmus', `${fmt(m.perHour)} kapcs./óra · ${fmt(m.minPerStart, 2)} perc/kapcs.`);
     if (m.change !== null) item('Eltérés', `<span class="chip ${m.change >= 0 ? 'pos' : 'neg'}">${signedPct(m.change)}</span>`);
     if (m.patronHeatDay > 0 || m.patronWaterDay > 0) item('Patron', `+${fmt((m.patronHeatDay || 0) + (m.patronWaterDay || 0), 0)} kWh`);
@@ -112,14 +117,14 @@ export function html(ctx, ws) {
     <a class="btn iconbtn" href="#/week/${addDays(ws, 7)}" aria-label="Következő hét">›</a>
   </div>
   ${banners(ctx)}${syncStatus(ctx)}
-  ${inWeek && !ctx.derived.has(today) ? `<div class="cta"><a class="btn primary block" href="#/day/${today}">+ Mai adatok rögzítése</a></div>` : ''}
+  ${inWeek ? `<div class="cta">${!ctx.derived.has(today) ? `<a class="btn primary" style="flex:1" href="#/day/${today}">+ Mai adatok</a>` : ''}<a class="btn" style="flex:1" href="#/change">Termosztát váltás</a></div>` : ''}
 
   <div class="card wsum">
     ${cur ? `
     <div class="hero">
       <small>Költség${cur.n < 7 ? ` · ${cur.n} nap` : ''}</small>
       <b>${fmt(S.cost, 0)} <i>Ft</i></b>
-      <span>napi átlag ${fmt(cur.cost, 0)} Ft${delta ? `<br>${delta}` : ''}</span>
+      <span>napi átlag ${fmt(cur.cost, 0)} Ft${delta ? `<br>${delta}` : ''}${weekThermo ? `<br>Termosztát: átl. ${fmt(weekThermo.avg)} °C${weekThermo.changed ? ` (${fmtT(weekThermo.min)}–${fmtT(weekThermo.max)} °C)` : ''}` : ''}</span>
     </div>
     <div class="kpi3">
       <div><small>Fogyasztás</small><b>${fmt(S.totKwh)} <i>kWh</i></b><span>${fmt(cur.kwh)} / nap</span></div>

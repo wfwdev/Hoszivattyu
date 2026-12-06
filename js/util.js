@@ -7,6 +7,11 @@ export function todayStr() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+export function nowStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function toUTC(s) {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d));
@@ -53,6 +58,8 @@ export function fmt(v, d = 1, empty = '–') {
   if (v === null || v === undefined || Number.isNaN(v)) return empty;
   return Number(v).toLocaleString('hu-HU', { minimumFractionDigits: d, maximumFractionDigits: d });
 }
+/** Hőmérséklet: egész fok tizedes nélkül (24 °C), egyébként egy tizedes (23,5 °C) */
+export const fmtT = v => fmt(v, Number.isInteger(Number(v)) ? 0 : 1);
 export const fmtSigned = (v, d = 2) => (v > 0 ? '+' : '') + fmt(v, d);
 
 /** Beírt szöveg → szám (vesszőt is elfogad). Üres → null, hibás → NaN */

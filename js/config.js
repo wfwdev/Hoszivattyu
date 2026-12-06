@@ -18,6 +18,7 @@ export const SETTINGS = {
   lon: 17.783,
   timezone: 'Europe/Budapest',
   defaultPrice: 23.52, // Ft/kWh – amíg nincs ár rögzítve a Beállításokban
+  readTime: '20:00',   // a számlálók (Be/Ki, üzemóra, patron) szokásos leolvasási ideje
 };
 
 export const FIREBASE_VERSION = '13.4.0';

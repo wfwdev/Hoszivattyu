@@ -1,7 +1,7 @@
 // Service worker: az app váza a telefonon tárolódik, így azonnal indul és offline is megnyílik.
 // Az adatokat a Firestore saját offline gyorsítótára kezeli.
 // Új verzió kiadásakor növeld a VERSION értékét – a következő indításkor frissül.
-const VERSION = 'v4';
+const VERSION = 'v5';
 const SHELL = `shell-${VERSION}`;
 const LIBS = 'libs'; // a Firebase SDK verziózott URL-ről jön, nem kell verziózni
 
@@ -9,7 +9,7 @@ const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/config.js', 'js/util.js', 'js/calc.js', 'js/state.js', 'js/seed.js', 'js/weather.js',
   'js/store-firebase.js', 'js/store-demo.js',
-  'js/views/common.js', 'js/views/login.js', 'js/views/week.js', 'js/views/day.js', 'js/views/settings.js',
+  'js/views/common.js', 'js/views/login.js', 'js/views/week.js', 'js/views/day.js', 'js/views/settings.js', 'js/views/change.js',
   'icons/icon-192.png', 'icons/apple-touch-icon.png',
 ];
 
