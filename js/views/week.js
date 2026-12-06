@@ -1,10 +1,23 @@
-// Heti áttekintés: összesítő, napkártyák (telefon), teljes táblázat (nagy képernyő), heti program.
+// Heti áttekintés.
+// Telefonon: összesítő (költség kiemelve, összevetés az előző héttel) + napok listája, legfrissebb felül,
+// koppintásra lenyíló részletekkel. Nagy képernyőn: a táblázat összes oszlopa, szintén legfrissebb felül.
 import { summarize } from '../calc.js';
 import { addDays, todayStr, huDay, huWeekday, isoWeek, fmt, fmtSigned, esc } from '../util.js';
 import { refreshPendingWeather } from '../weather.js';
 import { banners, syncStatus } from './common.js';
 
 export const wide = true;
+
+// A lenyitott napok nyitva maradnak, ha a nézet adatváltozás miatt újrarajzolódik
+const openDays = new Set();
+
+/** Napi átlag a rögzített napokra – részleges hetek is összevethetők így */
+function perDay(rows) {
+  const r = rows.filter(m => m && m.totKwh !== null);
+  if (!r.length) return null;
+  const sum = k => r.reduce((s, m) => s + (m[k] ?? 0), 0);
+  return { n: r.length, kwh: sum('totKwh') / r.length, cost: sum('cost') / r.length };
+}
 
 export function html(ctx, ws) {
   const today = todayStr();
@@ -15,40 +28,61 @@ export function html(ctx, ws) {
   const inWeek = today >= ws && today <= we;
   const program = ctx.store.weeks.get(ws)?.program ?? null;
   const prevProgram = program ?? [...ctx.store.weeks.entries()].filter(([id]) => id < ws).sort().pop()?.[1]?.program ?? '';
-
   const signedPct = v => v === null ? '–' : fmtSigned(v) + '%';
 
-  const card = (d, m) => {
-    const isToday = d === today;
-    const head = `<div class="day-h"><span class="n">${isToday ? 'Ma' : huWeekday(d)}</span><span class="d">${huDay(d)}</span>
-      <span class="t">${m && m.tIn !== null ? fmt(m.tIn) + '° bent · ' : ''}${m && m.tOut !== null ? fmt(m.tOut) + '° kint' : ''}</span></div>`;
-    if (!m) return `<a class="day ${isToday ? 'today' : ''}" href="#/day/${d}">${head}
-      <div class="empty">${d <= today ? 'Nincs adat – koppints a rögzítéshez' : 'Nincs adat'}</div></a>`;
-    const foot = [];
-    if (m.startsDay !== null) foot.push(`${m.startsDay} kapcs. · ${m.hoursDay} óra${m.span > 1 ? ` (${m.span} nap)` : ''}`);
-    if (m.perHour !== null) foot.push(`${fmt(m.perHour)}/óra`);
-    if (m.minPerStart !== null) foot.push(`${fmt(m.minPerStart, 2)} perc/kapcs.`);
-    if (m.change !== null) foot.push(`<span class="chip ${m.change >= 0 ? 'pos' : 'neg'}">${signedPct(m.change)}</span>`);
-    if (m.patronHeatDay > 0 || m.patronWaterDay > 0) foot.push(`patron +${fmt((m.patronHeatDay || 0) + (m.patronWaterDay || 0), 0)} kWh`);
-    return `<a class="day ${isToday ? 'today' : ''}" href="#/day/${d}">${head}
-      <div class="day3">
-        <div><b>${fmt(m.totKwh)}</b><small>kWh összesen</small></div>
-        <div><b>${fmt(m.totCop, 2)}</b><small>COP</small></div>
-        <div><b>${fmt(m.cost, 0)}</b><small>Ft</small></div>
+  // ---- Összevetés az előző héttel (napi átlag alapján) ----
+  const cur = perDay(rows);
+  const prev = perDay(Array.from({ length: 7 }, (_, i) => ctx.derived.get(addDays(ws, i - 7)) || null));
+  let delta = '';
+  if (cur && prev && prev.cost > 0) {
+    const pct = (cur.cost / prev.cost - 1) * 100;
+    const up = pct >= 0;
+    delta = `<span class="chip ${up ? 'neg' : 'pos'}">${up ? '▲' : '▼'} ${fmt(Math.abs(pct), 0)}%</span> az előző héthez képest (napi ${fmt(prev.cost, 0)} Ft)`;
+  }
+
+  // ---- Napok: legfrissebb felül, jövőbeli napok nélkül ----
+  const shown = dates.map((d, i) => [d, rows[i]]).filter(([d]) => d <= today).reverse();
+  const maxKwh = Math.max(1, ...rows.filter(Boolean).map(m => m.totKwh ?? 0));
+
+  const dayRow = (d, m) => {
+    const name = d === today ? 'Ma' : huWeekday(d);
+    const sub = `${huDay(d)}${m && m.tOut !== null ? ` · ${fmt(m.tOut)}°` : ''}`;
+    if (!m) return `<a class="drow empty" href="#/day/${d}">
+        <div class="dl"><b>${name}</b><span>${sub}</span></div>
+        <div class="dmiss">Nincs adat · rögzítés ›</div></a>`;
+
+    const det = [];
+    const item = (label, value) => det.push(`<div><small>${label}</small><b>${value}</b></div>`);
+    if (m.legacy && m.heatKwh === null && m.waterKwh === null) item('Fűtés / víz', 'bontás nélkül (régi adat)');
+    else {
+      item('Fűtés', m.heatKwh === null ? '–' : `${fmt(m.heatKwh)} kWh · COP ${fmt(m.heatCop, 2)}`);
+      item('Melegvíz', m.waterKwh === null ? '–' : `${fmt(m.waterKwh)} kWh · COP ${fmt(m.waterCop, 2)}`);
+    }
+    item('Hőmérséklet', `${m.tIn !== null ? fmt(m.tIn) + '° bent' : '– bent'} · ${m.tOut !== null ? fmt(m.tOut) + '° kint' : '– kint'}`);
+    item('Fokonap', fmt(m.fokonap, 2) + (m.fokonap !== null ? ' kWh/°C' : ''));
+    if (m.startsDay !== null) item('Kapcsolás', `${m.startsDay} db · ${m.hoursDay} üzemóra${m.span > 1 ? ` (${m.span} nap)` : ''}`);
+    if (m.perHour !== null || m.minPerStart !== null) item('Ritmus', `${fmt(m.perHour)} kapcs./óra · ${fmt(m.minPerStart, 2)} perc/kapcs.`);
+    if (m.change !== null) item('Eltérés', `<span class="chip ${m.change >= 0 ? 'pos' : 'neg'}">${signedPct(m.change)}</span>`);
+    if (m.patronHeatDay > 0 || m.patronWaterDay > 0) item('Patron', `+${fmt((m.patronHeatDay || 0) + (m.patronWaterDay || 0), 0)} kWh`);
+
+    return `<details class="drow ${d === today ? 'today' : ''}" data-day="${d}" ${openDays.has(d) ? 'open' : ''}>
+      <summary>
+        <div class="dl"><b>${name}</b><span>${sub}</span></div>
+        <div class="db"><div class="bar"><i style="width:${Math.round(((m.totKwh ?? 0) / maxKwh) * 100)}%"></i></div><span>${fmt(m.totKwh)} kWh</span></div>
+        <div class="dr"><b>${m.cost === null ? '–' : fmt(m.cost, 0) + ' Ft'}</b><span>COP ${fmt(m.totCop, 2)}</span></div>
+      </summary>
+      <div class="dd">
+        <div class="dgrid">${det.join('')}</div>
+        ${m.note ? `<p class="dnote">${esc(m.note)}</p>` : ''}
+        <a class="btn block" href="#/day/${d}">Szerkesztés</a>
       </div>
-      <div class="day-s">
-        <div>Fűtés <b>${fmt(m.heatKwh)}</b> · ${fmt(m.heatCop, 2)}</div>
-        <div>Víz <b>${fmt(m.waterKwh)}</b> · ${fmt(m.waterCop, 2)}</div>
-        <div>Fokonap <b>${fmt(m.fokonap, 2)}</b></div>
-      </div>
-      ${foot.length ? `<div class="day-f">${foot.map(x => `<span>${x}</span>`).join('')}</div>` : ''}
-      ${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</a>`;
+    </details>`;
   };
 
+  // ---- Táblázat nagy képernyőre (legfrissebb felül) ----
   const td = (v, d = 1, cls = 'calc', suffix = '') => `<td class="${cls}">${v === null || v === undefined ? '' : fmt(v, d) + suffix}</td>`;
   const tdIn = (v, d = 1) => td(v, d, '');
-  const tableRows = dates.map((d, i) => {
-    const m = rows[i];
+  const tableRows = shown.map(([d, m]) => {
     if (!m) return `<tr class="${d === today ? 'today' : ''}"><td><a href="#/day/${d}">${huWeekday(d)}</a> <span class="muted">${huDay(d)}</span></td>${'<td></td>'.repeat(24)}</tr>`;
     return `<tr class="${d === today ? 'today' : ''}"><td><a href="#/day/${d}">${huWeekday(d)}</a> <span class="muted">${huDay(d)}</span></td>
       ${tdIn(m.tIn)}${td(m.tOut)}${td(m.hum, 0)}
@@ -80,24 +114,32 @@ export function html(ctx, ws) {
   ${banners(ctx)}${syncStatus(ctx)}
   ${inWeek && !ctx.derived.has(today) ? `<div class="cta"><a class="btn primary block" href="#/day/${today}">+ Mai adatok rögzítése</a></div>` : ''}
 
-  <div class="card kpis-card">
-    <div class="kpis">
-      <div class="kpi"><small>Fogyasztás (fűtés + víz)</small><b>${fmt(S.totKwh)}<i>kWh</i></b></div>
-      <div class="kpi"><small>Költség</small><b>${fmt(S.cost, 0)}<i>Ft</i></b></div>
-      <div class="kpi"><small>Átlag COP</small><b>${fmt(A.totCop, 2)}</b></div>
-      <div class="kpi"><small>Kinti átlag</small><b>${fmt(A.tOut)}<i>°C</i></b></div>
+  <div class="card wsum">
+    ${cur ? `
+    <div class="hero">
+      <small>Költség${cur.n < 7 ? ` · ${cur.n} nap` : ''}</small>
+      <b>${fmt(S.cost, 0)} <i>Ft</i></b>
+      <span>napi átlag ${fmt(cur.cost, 0)} Ft${delta ? `<br>${delta}` : ''}</span>
     </div>
-    <div class="minis">
-      <div><b>${fmt(S.heatKwh)}</b><small>kWh fűtés</small></div>
-      <div><b>${fmt(S.waterKwh)}</b><small>kWh víz</small></div>
-      <div><b>${fmt(A.fokonap, 2)}</b><small>átl. fokonap</small></div>
-      <div><b>${fmt(S.startsDay, 0)}</b><small>kapcsolás</small></div>
-      <div><b>${fmt(S.hoursDay, 0)}</b><small>üzemóra</small></div>
-      <div><b>${signedPct(S.change)}</b><small>eltérés</small></div>
+    <div class="kpi3">
+      <div><small>Fogyasztás</small><b>${fmt(S.totKwh)} <i>kWh</i></b><span>${fmt(cur.kwh)} / nap</span></div>
+      <div><small>Átlag COP</small><b>${fmt(A.totCop, 2)}</b><span>napi átlag</span></div>
+      <div><small>Kint</small><b>${fmt(A.tOut)} <i>°C</i></b><span>heti átlag</span></div>
     </div>
+    <details class="more">
+      <summary>Részletek</summary>
+      <div class="minis">
+        <div><b>${fmt(S.heatKwh)}</b><small>kWh fűtés</small></div>
+        <div><b>${fmt(S.waterKwh)}</b><small>kWh víz</small></div>
+        <div><b>${fmt(A.fokonap, 2)}</b><small>átl. fokonap</small></div>
+        <div><b>${fmt(S.startsDay, 0)}</b><small>kapcsolás</small></div>
+        <div><b>${fmt(S.hoursDay, 0)}</b><small>üzemóra</small></div>
+        <div><b>${signedPct(S.change)}</b><small>eltérés</small></div>
+      </div>
+    </details>` : `<p class="muted" style="margin:0">Erre a hétre még nincs adat.</p>`}
   </div>
 
-  <div class="days">${dates.map((d, i) => card(d, rows[i])).join('')}</div>
+  ${shown.length ? `<div class="card dlist">${shown.map(([d, m]) => dayRow(d, m)).join('')}</div>` : ''}
 
   <div class="card table-wrap">
     <table>
@@ -116,11 +158,10 @@ export function html(ctx, ws) {
   </div>
 
   <form class="card" id="weekForm">
-    <h2>Heti program</h2>
-    ${program !== null ? `<p class="program">${esc(program)}</p>` : `<p class="muted" style="margin:0">Erre a hétre nincs rögzítve.</p>`}
     <details>
-      <summary>${program !== null ? 'Szerkesztés' : prevProgram ? 'Rögzítés (az előző heti előtöltve)' : 'Rögzítés'}</summary>
-      <textarea name="program" style="margin-top:10px">${esc(prevProgram)}</textarea>
+      <summary class="prog-sum"><h2 style="margin:0">Heti program</h2><span>${program !== null ? esc(program.split('\n')[0]) + ' …' : 'nincs rögzítve'}</span></summary>
+      ${program !== null ? `<p class="program" style="margin-top:10px">${esc(program)}</p>` : ''}
+      <textarea name="program" style="margin-top:10px" placeholder="${prevProgram ? '' : 'pl. +37/+32 - +5/+15, 10:00 Be…'}">${esc(prevProgram)}</textarea>
       <button class="primary block" type="submit" style="margin-top:10px">Program mentése</button>
     </details>
   </form>`;
@@ -132,5 +173,8 @@ export function mount(root, ctx, ws) {
     ctx.toast('ok', 'Heti program mentve.');
     ctx.store.saveWeek(ws, e.target.program.value.replace(/\r\n/g, '\n').trim());
   });
+  root.querySelectorAll('details.drow').forEach(el => el.addEventListener('toggle', () => {
+    if (el.open) openDays.add(el.dataset.day); else openDays.delete(el.dataset.day);
+  }));
   refreshPendingWeather(ctx.store);
 }

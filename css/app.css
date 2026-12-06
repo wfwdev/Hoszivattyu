@@ -106,7 +106,8 @@ tr.sum td { background: var(--sum); font-weight: 600; }
 tr.today td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 @media (min-width: 960px) {
   .table-wrap { display: block; }
-  .days, .kpis-card { display: none; }
+  .dlist { display: none; }
+  .wsum { max-width: 640px; }
 }
 
 /* Rögzítés */
@@ -144,3 +145,43 @@ ol.steps li { margin-bottom: 4px; }
 .login { max-width: 360px; margin: 12vh auto 0; text-align: center; }
 .login img { width: 72px; height: 72px; border-radius: 16px; margin-bottom: 8px; }
 .login input { margin-bottom: 10px; }
+
+/* Heti összesítő */
+.wsum .hero small { display: block; color: var(--text-2); font-size: .8rem; }
+.wsum .hero b { display: block; font-size: 2.1rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.wsum .hero b i { font-style: normal; font-size: 1rem; font-weight: 500; color: var(--text-2); }
+.wsum .hero > span { display: block; color: var(--text-2); font-size: .82rem; margin-top: 2px; line-height: 1.6; }
+.kpi3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.kpi3 small { display: block; color: var(--text-2); font-size: .74rem; }
+.kpi3 b { display: block; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.kpi3 b i { font-style: normal; font-size: .75rem; font-weight: 500; color: var(--text-2); }
+.kpi3 span { color: var(--text-3); font-size: .72rem; }
+.wsum details.more summary { margin-top: 12px; font-size: .85rem; }
+.wsum .minis { margin-top: 10px; }
+
+/* Napok listája */
+.dlist { padding: 4px 14px; }
+.drow { display: block; border-bottom: 1px solid var(--border); color: inherit; }
+.drow:last-child { border-bottom: 0; }
+.drow > summary, a.drow { display: grid; grid-template-columns: 30% 1fr auto; align-items: center; gap: 10px;
+  padding: 12px 0; list-style: none; cursor: pointer; color: var(--text); font-size: 1rem; margin-top: 0; }
+.drow > summary::-webkit-details-marker { display: none; }
+.drow.today .dl b { color: var(--accent); }
+.dl b { display: block; font-size: .98rem; }
+.dl span { color: var(--text-2); font-size: .76rem; font-variant-numeric: tabular-nums; }
+.db { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.db .bar { height: 8px; border-radius: 4px; background: var(--sub); overflow: hidden; }
+.db .bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.db span { font-size: .78rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.dr { text-align: right; }
+.dr b { display: block; font-variant-numeric: tabular-nums; }
+.dr span { font-size: .76rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
+a.drow .dmiss { grid-column: 2 / 4; color: var(--accent); font-size: .85rem; }
+.dd { padding: 0 0 14px; }
+.dgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; background: var(--sub); border-radius: 12px; padding: 12px; }
+.dgrid small { display: block; color: var(--text-2); font-size: .72rem; }
+.dgrid b { font-weight: 500; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.dnote { margin: 10px 2px 0; font-size: .85rem; color: var(--text-2); }
+.dd .btn { margin-top: 10px; padding: 9px; font-size: .9rem; }
+.prog-sum { display: flex; flex-direction: column; gap: 2px; margin-top: 0 !important; color: var(--text) !important; }
+.prog-sum span { color: var(--text-2); font-size: .85rem; }
