@@ -110,7 +110,8 @@ export function mount(root, ctx) {
       const days = Object.keys(importData.days || {}).sort();
       if (!days.length) throw new Error('A fájlban nincs egyetlen nap sem.');
       const existing = days.filter(d => s.days.has(d)).length;
-      showInfo('warn', `${days.length} nap (${esc(days[0])} – ${esc(days.at(-1))}), ${Object.keys(importData.weeks || {}).length} heti program.`
+      const nCh = Object.keys(importData.changes || {}).length;
+      showInfo('warn', `${days.length} nap (${esc(days[0])} – ${esc(days.at(-1))}), ${Object.keys(importData.weeks || {}).length} heti program${nCh ? `, ${nCh} beállítás-váltás` : ''}.`
         + (existing ? ` Ebből ${existing} nap már szerepel az adatbázisban.` : ''));
       importBtn.disabled = false;
     } catch (err) {
@@ -121,7 +122,7 @@ export function mount(root, ctx) {
     if (!importData) return;
     try {
       const c = s.importData(importData, root.querySelector('#importOverwrite').checked);
-      ctx.toast('ok', `Betöltve: ${c.days} nap, ${c.weeks} heti program, ${c.prices} ár.` + (c.skipped ? ` Kihagyva (már megvolt): ${c.skipped}.` : ''));
+      ctx.toast('ok', `Betöltve: ${c.days} nap, ${c.weeks} heti program, ${c.changes || 0} váltás, ${c.prices} ár.` + (c.skipped ? ` Kihagyva (már megvolt): ${c.skipped}.` : ''));
       ctx.go('#/week');
     } catch (err) {
       showInfo('err', esc(err.message));
