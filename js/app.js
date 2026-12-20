@@ -7,6 +7,7 @@ import * as weekView from './views/week.js';
 import * as dayView from './views/day.js';
 import * as settingsView from './views/settings.js';
 import * as changeView from './views/change.js';
+import * as dashView from './views/dash.js';
 
 const root = document.getElementById('app');
 const tabbar = document.getElementById('tabbar');
@@ -28,6 +29,7 @@ function route() {
   if (name === 'day') return { view: dayView, tab: 'day', arg: isDate(arg) ? arg : todayStr() };
   if (name === 'settings') return { view: settingsView, tab: 'settings', arg: '' };
   if (name === 'change') return { view: changeView, tab: 'change', arg: '' };
+  if (name === 'dash') return { view: dashView, tab: 'dash', arg: '' };
   return { view: weekView, tab: 'week', arg: mondayOf(isDate(arg) ? arg : todayStr()) };
 }
 

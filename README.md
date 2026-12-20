@@ -13,7 +13,7 @@ A kinti átlaghőmérséklet és a páratartalom automatikusan jön az Open-Mete
 | `js/store-firebase.js` | Belépés, Firestore élő szinkron offline gyorsítótárral |
 | `js/store-demo.js` | Demó mód (amíg nincs Firebase-beállítás): adatok a böngészőben |
 | `js/weather.js` | Napi kinti átlag / min / max és páratartalom az Open-Meteóból |
-| `js/views/*.js` | Nézetek: belépés, hét, napi rögzítés, beállítások |
+| `js/views/*.js` | Nézetek: belépés, hét, napi rögzítés, váltás, elemzés (grafikonok, Chart.js), beállítások |
 | `sw.js`, `manifest.webmanifest`, `icons/` | PWA: telepíthető, offline is indul |
 | `firestore.rules` | Adatbázis-jogosultság: csak a saját fiókod |
 | `test/calc.test.mjs` | A számítások ellenőrzése a táblázat értékeivel (`node test/calc.test.mjs`) |
@@ -61,5 +61,6 @@ Fájlok módosítása után növeld a `sw.js` elején a `VERSION` értékét (`v
 - Kapcsolás/óra = Be/Ki napi / üzemóra napi; Perc/kapcsolás = üzemóra össz × 60 / Be/Ki össz
 - Eltérés = (perc/kapcsolás − előző napi) / előző napi
 - Költség = (fűtés + víz fogyasztás) × az adott napon érvényes áramár
+- Hatékonyság % = 100 − (benti + |kinti|) / páratartalom × összes előállítás × kapcsolás/óra − aznapi patron-fűtés
 
 Időjárás-adatok: [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).

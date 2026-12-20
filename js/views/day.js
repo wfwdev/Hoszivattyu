@@ -108,6 +108,7 @@ export function html(ctx, date) {
         <div><small>Kapcs. / óra</small><b id="p-perHour">–</b></div>
         <div><small>Perc / kapcs.</small><b id="p-minPerStart">–</b></div>
         <div><small>Eltérés</small><b id="p-change">–</b></div>
+        <div><small>Hatékonyság</small><b id="p-efficiency">–</b></div>
       </div>
     </div>
     <div class="card">
@@ -195,6 +196,7 @@ export function mount(root, ctx, date) {
     set('#p-perHour', fmt(m.perHour));
     set('#p-minPerStart', fmt(m.minPerStart, 2));
     set('#p-change', m.change === null ? '–' : fmtSigned(m.change) + '%');
+    set('#p-efficiency', m.efficiency === null ? '–' : fmt(m.efficiency, 1) + '%');
     form.starts.classList.toggle('bad', m.startsDay !== null && m.startsDay < 0);
     form.hours.classList.toggle('bad', m.hoursDay !== null && m.hoursDay < 0);
   }

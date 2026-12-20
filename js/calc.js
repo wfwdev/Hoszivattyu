@@ -134,6 +134,12 @@ export function deriveAll(days, prices, fallbackPrice = null, opts = {}) {
     m.patronHeatDay = m.patronHeat !== null && prevPH !== null ? m.patronHeat - prevPH : null;
     m.patronWaterDay = m.patronWater !== null && prevPW !== null ? m.patronWater - prevPW : null;
     if (m.patronHeat !== null) prevPH = m.patronHeat;
+
+    // Hatékonyság % (a táblázat képlete):
+    // 100 − (benti + |kinti|) / páratartalom × összes előállítás × kapcsolás/óra − aznapi patron-fűtés
+    m.efficiency = tIn !== null && tOut !== null && m.hum > 0 && m.totOut !== null && m.perHour !== null
+      ? 100 - ((tIn + Math.abs(tOut)) / m.hum) * m.totOut * m.perHour - (m.patronHeatDay ?? 0)
+      : null;
     if (m.patronWater !== null) prevPW = m.patronWater;
 
     // Termosztát a naptári napon (a mai napon csak a mostani időpontig)
@@ -155,7 +161,7 @@ export function summarize(rows) {
   for (const k of ['heatKwh', 'heatOut', 'waterKwh', 'waterOut', 'totKwh', 'totOut', 'fokonap', 'startsDay', 'hoursDay',
                    'change', 'cost', 'patronHeatDay', 'patronWaterDay']) S[k] = sum(k);
   for (const k of ['tIn', 'tOut', 'hum', 'heatKwh', 'heatOut', 'heatCop', 'waterKwh', 'waterOut', 'waterCop', 'fokonap',
-                   'totKwh', 'totCop', 'totOut', 'startsDay', 'hoursDay']) A[k] = mean(k);
+                   'totKwh', 'totCop', 'totOut', 'startsDay', 'hoursDay', 'efficiency']) A[k] = mean(k);
   // Súlyozott (valódi) időszaki COP: összes leadott hő / összes felvett áram
   A.totCopWeighted = S.totKwh > 0 && S.totOut !== null ? S.totOut / S.totKwh : null;
   return { sum: S, avg: A };

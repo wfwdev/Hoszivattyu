@@ -67,6 +67,7 @@ export function html(ctx, ws) {
     if (m.startsDay !== null) item(`Kapcsolás <span class="per">${m.readFrom ? `${m.readFrom.slice(11)} – ${m.readTo.slice(11)}${m.span > 1 ? ` (${m.span} nap)` : ''}` : ''}</span>`,
       `${m.startsDay} db · ${m.hoursDay} üzemóra${m.thermoRead ? ` · cél átl. ${fmt(m.thermoRead.avg)}°` : ''}`);
     if (m.perHour !== null || m.minPerStart !== null) item('Ritmus', `${fmt(m.perHour)} kapcs./óra · ${fmt(m.minPerStart, 2)} perc/kapcs.`);
+    if (m.efficiency !== null) item('Hatékonyság', fmt(m.efficiency, 1) + '%');
     if (m.change !== null) item('Eltérés', `<span class="chip ${m.change >= 0 ? 'pos' : 'neg'}">${signedPct(m.change)}</span>`);
     if (m.patronHeatDay > 0 || m.patronWaterDay > 0) item('Patron', `+${fmt((m.patronHeatDay || 0) + (m.patronWaterDay || 0), 0)} kWh`);
 
@@ -88,7 +89,7 @@ export function html(ctx, ws) {
   const td = (v, d = 1, cls = 'calc', suffix = '') => `<td class="${cls}">${v === null || v === undefined ? '' : fmt(v, d) + suffix}</td>`;
   const tdIn = (v, d = 1) => td(v, d, '');
   const tableRows = shown.map(([d, m]) => {
-    if (!m) return `<tr class="${d === today ? 'today' : ''}"><td><a href="#/day/${d}">${huWeekday(d)}</a> <span class="muted">${huDay(d)}</span></td>${'<td></td>'.repeat(24)}</tr>`;
+    if (!m) return `<tr class="${d === today ? 'today' : ''}"><td><a href="#/day/${d}">${huWeekday(d)}</a> <span class="muted">${huDay(d)}</span></td>${'<td></td>'.repeat(25)}</tr>`;
     return `<tr class="${d === today ? 'today' : ''}"><td><a href="#/day/${d}">${huWeekday(d)}</a> <span class="muted">${huDay(d)}</span></td>
       ${tdIn(m.tIn)}${td(m.tOut)}${td(m.hum, 0)}
       ${tdIn(m.heatKwh)}${tdIn(m.heatOut)}${td(m.heatCop, 2)}
@@ -98,17 +99,17 @@ export function html(ctx, ws) {
       ${tdIn(m.starts, 0)}${td(m.startsDay, 0)}${tdIn(m.hours, 0)}${td(m.hoursDay, 0)}
       ${td(m.perHour)}${td(m.minPerStart, 2)}
       <td class="${m.change === null ? 'calc' : m.change >= 0 ? 'pos' : 'neg'}">${m.change === null ? '' : fmt(m.change, 2) + '%'}</td>
-      ${td(m.startsPerHourTotal, 2)}${td(m.cost, 2, 'calc', ' Ft')}</tr>`;
+      ${td(m.startsPerHourTotal, 2)}${td(m.cost, 2, 'calc', ' Ft')}${td(m.efficiency, 2, 'calc', '%')}</tr>`;
   }).join('');
   const sumRow = `<tr class="sum"><td>Heti össz</td><td></td><td></td><td></td>
     ${td(S.heatKwh, 1, '')}${td(S.heatOut, 1, '')}<td></td>${td(S.waterKwh, 1, '')}${td(S.waterOut, 1, '')}<td></td>
     ${td(S.fokonap, 1, '')}${td(S.totKwh, 1, '')}<td></td>${td(S.totOut, 1, '')}<td></td><td></td>
     <td></td>${td(S.startsDay, 0, '')}<td></td>${td(S.hoursDay, 0, '')}<td></td><td></td>
-    ${td(S.change, 2, '', '%')}<td></td>${td(S.cost, 0, '', ' Ft')}</tr>`;
+    ${td(S.change, 2, '', '%')}<td></td>${td(S.cost, 0, '', ' Ft')}<td></td></tr>`;
   const avgRow = `<tr class="sum"><td>Heti átlag</td>${td(A.tIn, 1, '')}${td(A.tOut, 1, '')}${td(A.hum, 1, '')}
     ${td(A.heatKwh, 1, '')}${td(A.heatOut, 1, '')}${td(A.heatCop, 2, '')}${td(A.waterKwh, 1, '')}${td(A.waterOut, 1, '')}${td(A.waterCop, 2, '')}
     ${td(A.fokonap, 2, '')}${td(A.totKwh, 2, '')}${td(A.totCop, 2, '')}${td(A.totOut, 2, '')}<td></td><td></td>
-    <td></td>${td(A.startsDay, 2, '')}<td></td>${td(A.hoursDay, 2, '')}<td></td><td></td><td></td><td></td><td></td></tr>`;
+    <td></td>${td(A.startsDay, 2, '')}<td></td>${td(A.hoursDay, 2, '')}<td></td><td></td><td></td><td></td><td></td>${td(A.efficiency, 2, '', '%')}</tr>`;
 
   return `
   <div class="weekbar">
@@ -156,7 +157,7 @@ export function html(ctx, ws) {
         <th>Patron fűtés (kWh)</th><th>Patron víz (kWh)</th>
         <th>Be/Ki össz</th><th>Be/Ki napi</th><th>Üzemóra össz</th><th>Üzemóra napi</th>
         <th>Kompr. kapcs. (óránként)</th><th>Kompr. kapcs. (össz, perc)</th><th>Százalékos eltérés</th>
-        <th>Kapcs. száma össz (óránként)</th><th>Kalkulált érték</th>
+        <th>Kapcs. száma össz (óránként)</th><th>Kalkulált érték</th><th>Hatékonyság %</th>
       </tr></thead>
       <tbody>${tableRows}${sumRow}${avgRow}</tbody>
     </table>
