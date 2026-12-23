@@ -73,9 +73,15 @@ export function planImport(s, data, overwrite = false) {
 
 /** Beállítás-váltás tisztítása mentés előtt */
 export function cleanChange(c) {
-  const type = c.type === 'egyeb' ? 'egyeb' : 'termosztat';
-  const value = type === 'termosztat' ? Number(c.value) : String(c.value ?? '').trim();
-  return { at: c.at, type, value: type === 'termosztat' && !Number.isFinite(value) ? null : value,
-           note: String(c.note ?? '').trim(), updatedAt: Date.now() };
+  const type = ['egyeb', 'program'].includes(c.type) ? c.type : 'termosztat';
+  let value;
+  if (type === 'program') {
+    // Napi program: [{ t: 'ÓÓ:PP', v: °C }] időrendben; az üres lista leállítja a programot
+    value = (Array.isArray(c.value) ? c.value : [])
+      .filter(x => /^\d{2}:\d{2}$/.test(x?.t || '') && Number.isFinite(Number(x.v)))
+      .map(x => ({ t: x.t, v: Number(x.v) })).sort((a, b) => a.t.localeCompare(b.t));
+  } else if (type === 'egyeb') value = String(c.value ?? '').trim();
+  else { value = Number(c.value); if (!Number.isFinite(value)) value = null; }
+  return { at: c.at, type, value, note: String(c.note ?? '').trim(), updatedAt: Date.now() };
 }
-export const changeId = c => `${c.at}_${c.type === 'egyeb' ? 'egyeb' : 'termosztat'}`;
+export const changeId = c => `${c.at}_${c.type}`;

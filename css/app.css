@@ -287,3 +287,20 @@ table.mt th:first-child, table.mt td:first-child { position: static; }
 .seg.g3 button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
 @media (min-width: 760px) { .home { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 1150px) { .home { grid-template-columns: repeat(3, 1fr); } }
+
+/* Napi program */
+.prog { margin: 0 0 4px; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.slot { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.slot .deg { display: flex; align-items: center; gap: 6px; }
+.slot .deg span { color: var(--text-2); font-size: .85rem; }
+
+/* Frissítés sáv */
+#updbar { position: fixed; left: 12px; right: 12px; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 10px); z-index: 15; max-width: 616px; margin: 0 auto;
+          display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px;
+          background: var(--surface); border: 1px solid var(--accent); box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+#updbar b { display: block; font-size: .95rem; }
+#updbar span { display: block; color: var(--text-2); font-size: .8rem; }
+#updbar button { flex: none; padding: 10px 14px; }
+.chl li > b { white-space: nowrap; text-align: right; }
+.chl li > b:not(:only-child) { max-width: 50%; }
+.chl li > span + b { white-space: normal; min-width: 64px; }

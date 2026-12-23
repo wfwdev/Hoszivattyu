@@ -7,6 +7,7 @@ import { banners } from './common.js';
 
 let dirty = false;
 let leaving = false; // mentés/törlés után már a heti nézetre váltunk – ne rajzoljuk újra ezt
+export const isDirty = () => dirty;
 export const keepOnDataChange = () => dirty || leaving;
 
 // [mező, címke, segédszöveg, mértékegység, billentyűzet]

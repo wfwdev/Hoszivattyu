@@ -1,5 +1,5 @@
 // Minden számított érték egy helyen – ugyanazok a képletek, mint a táblázatban.
-import { daysBetween, addDays } from './util.js';
+import { daysBetween, addDays, todayStr } from './util.js';
 
 const n = v => (v === null || v === undefined || v === '' ? null : Number(v));
 const avg = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null);
@@ -21,12 +21,31 @@ const toMin = s => {
 };
 const hhmm = m => { const x = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
 
-/** A termosztát-váltások időrendben */
-export function thermoEvents(changes) {
-  return [...(changes?.values?.() ?? [])]
+/** A napi programok időrendben: [{ at, value: [{t, v}] }]. Egy program a következőig (vagy a leállításig) él. */
+export const programs = changes => [...(changes?.values?.() ?? [])]
+  .filter(c => c.type === 'program' && c.at && Array.isArray(c.value)).sort((a, b) => a.at.localeCompare(b.at));
+
+/**
+ * A termosztát-váltások időrendben: a kézi váltások és a napi program ismétlődései együtt (holnapig előre).
+ * A kézi váltás a következő programváltásig érvényes; azonos időpontban a kézi számít.
+ */
+export function thermoEvents(changes, until = addDays(todayStr(), 2)) {
+  const manual = [...(changes?.values?.() ?? [])]
     .filter(c => c.type === 'termosztat' && c.at && c.value !== null && Number.isFinite(Number(c.value)))
-    .map(c => ({ t: toMin(c.at), at: c.at, v: Number(c.value) }))
-    .sort((a, b) => a.t - b.t);
+    .map(c => ({ t: toMin(c.at), at: c.at, v: Number(c.value) }));
+  const auto = [];
+  const progs = programs(changes);
+  progs.forEach((p, i) => {
+    const end = progs[i + 1]?.at ?? `${until}T00:00`;
+    for (let d = p.at.slice(0, 10); d <= end.slice(0, 10) && d < until; d = addDays(d, 1)) {
+      for (const x of p.value) {
+        const at = `${d}T${x.t}`;
+        if (at >= p.at && at < end) auto.push({ t: toMin(at), at, v: x.v, auto: true });
+      }
+    }
+  });
+  // Stabil rendezés: azonos időpontnál a kézi kerül hátrébb, így az marad érvényben
+  return [...auto, ...manual].sort((a, b) => a.t - b.t);
 }
 
 /**
@@ -55,7 +74,7 @@ export function thermoBetween(events, from, to) {
   if (!segs.length) return null;
   const mins = segs.reduce((s, x) => s + (x.e - x.s), 0);
   return {
-    segs: segs.map(x => ({ from: hhmm(x.s), to: x.e - x.s >= 1440 && x.e % 1440 === x.s % 1440 ? hhmm(x.e) : (x.e === b && x.e % 1440 === 0 ? '24:00' : hhmm(x.e)), v: x.v, hours: (x.e - x.s) / 60 })),
+    segs: segs.map(x => ({ from: hhmm(x.s), to: x.e % 1440 === 0 ? '24:00' : hhmm(x.e), v: x.v, hours: (x.e - x.s) / 60 })),
     avg: segs.reduce((s, x) => s + x.v * (x.e - x.s), 0) / mins,
     min: Math.min(...segs.map(x => x.v)), max: Math.max(...segs.map(x => x.v)),
     changed: segs.length > 1,

@@ -83,7 +83,9 @@ export function html(ctx) {
     : `<a class="btn ${todayDone ? '' : 'primary'}" href="#/day/${today}"><span>${todayDone ? 'Mai adatok módosítása' : 'Mai adatok rögzítése'}</span></a>`;
 
   // ---- Jelenlegi beállítás ----
-  const th = thermoEvents(s.changes).filter(e => e.at <= now).pop();
+  const evs = thermoEvents(s.changes);
+  const th = evs.filter(e => e.at <= now).pop();
+  const next = evs.find(e => e.at > now && e.v !== th?.v);
   const curve = [...s.changes.values()].filter(c => c.type === 'egyeb' && c.at <= now && /görbe/i.test(c.value || ''))
     .sort((a, b) => a.at.localeCompare(b.at)).pop();
   const lastIn = [...all].reverse().find(m => m.tIn !== null);
@@ -115,7 +117,7 @@ export function html(ctx) {
         <div class="ngrid">
           <div><small>Kint</small><b id="nowT">–</b><span id="nowH">&nbsp;</span></div>
           <div><small>Bent</small><b>${lastIn ? fmtT(lastIn.tIn) + '°' : '–'}</b><span>${lastIn ? huDay(lastIn.date) : ''}</span></div>
-          <div><small>Termosztát</small><b>${th ? fmtT(th.v) + '°' : '–'}</b><span>${th ? `${th.at.slice(0, 10) === today ? '' : huDay(th.at.slice(0, 10)) + ' '}${th.at.slice(11)} óta` : 'nincs megadva'}</span></div>
+          <div><small>Termosztát</small><b>${th ? fmtT(th.v) + '°' : '–'}</b><span>${next ? `${next.at.slice(11)}-tól ${fmtT(next.v)}°` : th ? `${th.at.slice(0, 10) === today ? '' : huDay(th.at.slice(0, 10)) + ' '}${th.at.slice(11)} óta` : 'nincs megadva'}</span></div>
         </div>
         ${curve ? `<p class="curve">${esc(curve.value)}<span>${huDay(curve.at.slice(0, 10))} óta</span></p>` : ''}
       </section>

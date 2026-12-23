@@ -3,6 +3,7 @@ import { SETTINGS } from '../config.js';
 import { todayStr, fmt, parseNum, isDate, esc } from '../util.js';
 import { priceFor } from '../calc.js';
 import { banners } from './common.js';
+import { checkUpdate, currentInfo } from '../update.js';
 
 export function html(ctx) {
   const s = ctx.store;
@@ -58,6 +59,12 @@ export function html(ctx) {
   </div>
 
   <div class="card">
+    <h2>Verzió</h2>
+    <p style="margin-top:0" id="verInfo">–</p>
+    <button class="block" id="updBtn">Frissítés keresése</button>
+  </div>
+
+  <div class="card">
     <h2>Fiók</h2>
     <p style="margin-top:0">${esc(s.user?.email || '')}</p>
     <button class="block" id="logoutBtn">${s.demo ? 'Demó adatok visszaállítása' : 'Kilépés'}</button>
@@ -95,6 +102,18 @@ export function mount(root, ctx) {
     a.download = `hoszivattyu-${todayStr()}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  // ---- Verzió ----
+  currentInfo().then(i => {
+    const el = root.querySelector('#verInfo');
+    if (el && i) el.innerHTML = `<b>${esc(i.version)}</b><br><span class="muted">${i.notes.map(esc).join('<br>')}</span>`;
+  });
+  const updBtn = root.querySelector('#updBtn');
+  updBtn.addEventListener('click', async () => {
+    updBtn.disabled = true; updBtn.textContent = 'Keresés…';
+    const r = await checkUpdate();
+    updBtn.disabled = false;
+    updBtn.textContent = { new: 'Új verzió érhető el', latest: 'A legfrissebb verzió fut', offline: 'Most nem érhető el – próbáld újra', none: 'Ebben a böngészőben nem elérhető' }[r];
   });
   // ---- Betöltés ----
   let importData = null;

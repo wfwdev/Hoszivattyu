@@ -1,20 +1,34 @@
 // Service worker: az app váza a telefonon tárolódik, így azonnal indul és offline is megnyílik.
 // Az adatokat a Firestore saját offline gyorsítótára kezeli.
-// Új verzió kiadásakor növeld a VERSION értékét – a következő indításkor frissül.
-const VERSION = 'v8';
+// MINDEN kiadásnál: növeld a VERSION értékét, és írd át a NOTES listát. Ettől jelenik meg az appban a „Frissítés” sáv.
+const VERSION = 'v9';
+const NOTES = [
+  'Napi ismétlődő termosztát-program',
+  'Az app szól, ha új verzió érhető el, és egy koppintással frissül',
+];
 const SHELL = `shell-${VERSION}`;
 const LIBS = 'libs'; // a Firebase SDK verziózott URL-ről jön, nem kell verziózni
 
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/app.js', 'js/config.js', 'js/util.js', 'js/calc.js', 'js/state.js', 'js/seed.js', 'js/weather.js',
+  'js/app.js', 'js/update.js', 'js/config.js', 'js/util.js', 'js/calc.js', 'js/state.js', 'js/seed.js', 'js/weather.js',
   'js/store-firebase.js', 'js/store-demo.js',
   'js/views/common.js', 'js/views/login.js', 'js/views/week.js', 'js/views/day.js', 'js/views/settings.js', 'js/views/change.js', 'js/views/dash.js', 'js/views/home.js',
   'icons/icon-192.png', 'icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    // 'reload': a böngésző HTTP-gyorsítótárát megkerüli, hogy biztosan az új fájlok kerüljenek el
+    await (await caches.open(SHELL)).addAll(FILES.map(f => new Request(f, { cache: 'reload' })));
+    // A v8 és korábbi app még nem ismeri a Frissítés sávot, onnan magától váltunk
+    if ((await caches.keys()).some(k => /^shell-v[1-8]$/.test(k))) await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('message', e => {
+  if (e.data?.type === 'SKIP_WAITING') self.skipWaiting();
+  if (e.data?.type === 'INFO') e.ports[0]?.postMessage({ version: VERSION, notes: NOTES });
 });
 
 self.addEventListener('activate', e => {
@@ -36,11 +50,9 @@ self.addEventListener('fetch', e => {
   }
   if (url.origin !== location.origin) return; // Firestore, Open-Meteo: mindig hálózat
 
-  // Saját fájlok: azonnal a gyorsítótárból, közben a háttérben frissítjük
+  // Saját fájlok: mindig az adott verzió eltárolt fájljai (nem keverednek a verziók); új verzió csak frissítéssel jön
   e.respondWith(caches.open(SHELL).then(async c => {
     const key = req.mode === 'navigate' ? 'index.html' : req;
-    const cached = await c.match(key, { ignoreSearch: true });
-    const fresh = fetch(req).then(r => { if (r.ok) c.put(key, r.clone()); return r; }).catch(() => null);
-    return cached || (await fresh) || new Response('Offline', { status: 503 });
+    return (await c.match(key, { ignoreSearch: true })) || fetch(req).catch(() => new Response('Offline', { status: 503 }));
   }));
 });

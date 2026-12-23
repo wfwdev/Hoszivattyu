@@ -23,7 +23,7 @@ A kinti átlaghőmérséklet és a páratartalom automatikusan jön az Open-Mete
 - `days/{ÉÉÉÉ-HH-NN}` – egy nap: `tIn`, `tOut`, `tOutMin`, `tOutMax`, `hum`, `wxAuto`, `wxFull`, `heatKwh`, `heatOut`, `waterKwh`, `waterOut`, `patronHeat`, `patronWater` (összesített), `starts` (Be/Ki össz), `hours` (üzemóra össz), `note`
 - `weeks/{hétfő dátuma}` – `program` (heti beállítás)
 - `prices/{érvényesség kezdete}` – `price` (Ft/kWh)
-- `changes/{időpont}_{típus}` – beállítás-váltás: `at` ('ÉÉÉÉ-HH-NNTÓÓ:PP'), `type` (`termosztat` | `egyeb`), `value`, `note`
+- `changes/{időpont}_{típus}` – beállítás-váltás: `at` ('ÉÉÉÉ-HH-NNTÓÓ:PP'), `type` (`termosztat` | `egyeb` | `program`), `value`, `note`. A `program` értéke `[{t: '08:00', v: 24}, …]`: minden nap ismétlődik a következő programig; üres lista = leállítva
 
 A napi rekordban a `readAt` a számlálók leolvasási ideje (alapból 20:00, a `config.js`-ben állítható). A napi kapcsolásszám
 és üzemóra így a két leolvasás közötti időszakra vonatkozik (pl. előző nap 20:00 → aznap 20:00), és az app kiírja,
@@ -52,7 +52,8 @@ A `config.js`-ben lévő `apiKey` nem titok, nyugodtan lehet nyilvános repóban
 Nyisd meg a címet Safariban → Megosztás → **Főképernyőhöz adás** → belépés.
 
 ## Frissítés kiadása
-Fájlok módosítása után növeld a `sw.js` elején a `VERSION` értékét (`v1` → `v2`), különben a telefon a régi, eltárolt változatot indítja. A következő indításkor frissül.
+Minden kiadásnál a `sw.js` elején növeld a `VERSION` értékét, és írd át a `NOTES` listát. Az app megnyitáskor, előtérbe hozáskor
+és óránként keres új verziót; ha talál, megjelenik a „Frissítés” sáv. Verzióemelés nélkül a telefonok a régi fájlokat használják.
 
 ## Képletek (a táblázattal egyezően)
 - COP = előállítás / fogyasztás (fűtés, víz, összesen külön)

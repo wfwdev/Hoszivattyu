@@ -2,6 +2,7 @@
 import { firebaseConfig, SETTINGS } from './config.js';
 import { deriveAll } from './calc.js';
 import { todayStr, nowStr, mondayOf, isDate } from './util.js';
+import { initUpdates, justUpdated } from './update.js';
 import * as loginView from './views/login.js';
 import * as homeView from './views/home.js';
 import * as weekView from './views/week.js';
@@ -85,5 +86,10 @@ async function boot() {
   render(false);
 }
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 boot();
+initUpdates(() => !!current?.isDirty?.());
+justUpdated().then(info => {
+  if (!info) return;
+  ctx.toast('ok', `Frissítve: ${info.version}. ${info.notes.join(' · ')}`);
+  if (current && !current.keepOnDataChange?.()) render(true);
+});

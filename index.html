@@ -33,8 +33,10 @@
 // Hibakereső: ha az app 8 másodperc alatt sem indul el, kiírja, mi a gond (hiányzó fájl vagy kódhiba).
 setTimeout(async function () {
   if (window.__hpBooted) return;
+  // Ha egy hibás verzió ragadt be, de már van újabb, vegye át
+  if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(function (r) { if (r && r.waiting) r.waiting.postMessage({ type: 'SKIP_WAITING' }); });
   var app = document.getElementById('app');
-  var files = ['js/app.js', 'js/config.js', 'js/util.js', 'js/calc.js', 'js/state.js', 'js/seed.js', 'js/weather.js',
+  var files = ['js/app.js', 'js/update.js', 'js/config.js', 'js/util.js', 'js/calc.js', 'js/state.js', 'js/seed.js', 'js/weather.js',
     'js/store-firebase.js', 'js/store-demo.js', 'js/views/common.js', 'js/views/login.js', 'js/views/week.js',
     'js/views/day.js', 'js/views/settings.js', 'js/views/change.js', 'js/views/dash.js', 'js/views/home.js', 'css/app.css'];
   var missing = [];
