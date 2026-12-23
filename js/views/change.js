@@ -84,7 +84,7 @@ export function mount(root, ctx) {
     leaving = true;
     ctx.toast('ok', `Váltás mentve: ${fmtAt(at)} – ${type === 'termosztat' ? fmt(value) + ' °C' : value}.`);
     s.saveChange({ at, type, value, note: f.note.value });
-    ctx.go('#/week');
+    ctx.go('#/home');
   });
 
   root.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {

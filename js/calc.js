@@ -166,3 +166,33 @@ export function summarize(rows) {
   A.totCopWeighted = S.totKwh > 0 && S.totOut !== null ? S.totOut / S.totKwh : null;
   return { sum: S, avg: A };
 }
+
+/** Lineáris illesztés (legkisebb négyzetek) */
+export function linfit(pts) {
+  if (pts.length < 5) return null;
+  const n = pts.length;
+  const sx = pts.reduce((s, p) => s + p.x, 0), sy = pts.reduce((s, p) => s + p.y, 0);
+  const sxx = pts.reduce((s, p) => s + p.x * p.x, 0), sxy = pts.reduce((s, p) => s + p.x * p.y, 0);
+  const den = n * sxx - sx * sx;
+  if (Math.abs(den) < 1e-9) return null;
+  const b = (n * sxy - sx * sy) / den, a = (sy - b * sx) / n;
+  const xs = pts.map(p => p.x);
+  return { a, b, x1: Math.min(...xs), x2: Math.max(...xs) };
+}
+
+/**
+ * A megszokott érték adott kinti hőmérsékleten: egyenes a korábbi napokra, sd = a napok szórása az egyenes körül.
+ * A fűtés/víz bontás nélküli (pontatlanabb) napokat kihagyja, ha nélkülük is van elég adat.
+ */
+export function normalFor(rows, key, tOut) {
+  const ok = rows.filter(m => m.tOut !== null && m[key] !== null && m[key] !== undefined);
+  const clean = ok.filter(m => !(m.legacy && m.heatKwh === null));
+  const use = clean.length >= 8 ? clean : ok;
+  if (use.length < 8) return null;
+  const f = linfit(use.map(m => ({ x: m.tOut, y: m[key] })));
+  if (!f) return null;
+  const at = x => f.a + f.b * x;
+  const sd = Math.sqrt(use.reduce((s, m) => s + (m[key] - at(m.tOut)) ** 2, 0) / (use.length - 2));
+  // A mért tartományon túlra csak a szélső értékig számolunk
+  return { value: at(Math.min(f.x2 + 3, Math.max(f.x1 - 3, tOut))), sd, n: use.length };
+}

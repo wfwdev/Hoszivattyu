@@ -1,6 +1,6 @@
 // Elemzés: grafikonok és havi összesítő a rögzített napokból.
 // A Chart.js csak ezen a fülön töltődik be (CDN-ről, a service worker eltárolja).
-import { summarize, thermoEvents, thermoBetween } from '../calc.js';
+import { summarize, linfit, thermoEvents, thermoBetween } from '../calc.js';
 import { addDays, todayStr, nowStr, huDay, fmt, fmtT, fmtSigned, esc } from '../util.js';
 import { banners } from './common.js';
 
@@ -8,6 +8,8 @@ export const wide = true;
 const CHART_URL = 'https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js';
 const RANGES = [['14', '14 nap'], ['30', '30 nap'], ['90', '90 nap'], ['all', 'Mind']];
 let range = '30';
+const GROUPS = [['use', 'Fogyasztás'], ['eff', 'Hatásfok'], ['run', 'Működés']];
+let group = 'use';
 const charts = [];
 
 function loadChart() {
@@ -19,19 +21,6 @@ function loadChart() {
     s.onerror = () => fail(new Error('A grafikonkönyvtár nem töltődött be.'));
     document.head.appendChild(s);
   });
-}
-
-/** Lineáris illesztés (legkisebb négyzetek) */
-function linfit(pts) {
-  if (pts.length < 5) return null;
-  const n = pts.length;
-  const sx = pts.reduce((s, p) => s + p.x, 0), sy = pts.reduce((s, p) => s + p.y, 0);
-  const sxx = pts.reduce((s, p) => s + p.x * p.x, 0), sxy = pts.reduce((s, p) => s + p.x * p.y, 0);
-  const den = n * sxx - sx * sx;
-  if (Math.abs(den) < 1e-9) return null;
-  const b = (n * sxy - sx * sy) / den, a = (sy - b * sx) / n;
-  const xs = pts.map(p => p.x);
-  return { a, b, x1: Math.min(...xs), x2: Math.max(...xs) };
 }
 
 function collect(ctx) {
@@ -86,25 +75,7 @@ export function html(ctx) {
       0 °C-os napon várhatóan <b>${fmt(fit.a)} kWh</b>, −5 °C-on <b>${fmt(fit.a - 5 * fit.b)} kWh</b>.</p>`;
   }
 
-  return `
-  <div class="dhead"><h1>Elemzés</h1>${chips}</div>
-  ${banners(ctx)}
-  <div class="kgrid">
-    <div class="card k"><small>Költség · ${nDays} nap</small><b>${fmt(S.sum.cost, 0)} <i>Ft</i></b><span>napi ${fmt(nDays ? S.sum.cost / nDays : null, 0)} Ft</span></div>
-    <div class="card k"><small>Fogyasztás</small><b>${fmt(S.sum.totKwh, 0)} <i>kWh</i></b><span>${fmt(S.sum.totOut, 0)} kWh hőt adott le</span></div>
-    <div class="card k"><small>Időszaki COP</small><b>${fmt(S.avg.totCopWeighted, 2)}</b><span>leadott hő / felvett áram</span></div>
-    <div class="card k"><small>Kint átlag</small><b>${fmt(S.avg.tOut)} <i>°C</i></b><span>${thermo ? `termosztát átl. ${fmt(thermo.avg)} °C` : 'termosztát: nincs adat'}</span></div>
-  </div>
-  <div class="cgrid">
-    ${box('cEnergy', 'Napi fogyasztás', 'kWh, fűtés és melegvíz', '', 'span2')}
-    ${box('cScatter', 'Fűtés és kinti hőmérséklet', 'Egy pont = egy nap · fűtési kWh a napi kinti átlag függvényében', insight)}
-    ${box('cCop', 'COP naponta', 'Leadott hő / felvett áram')}
-    ${box('cTemp', 'Hőmérsékletek', 'Kinti átlag, benti átlag és a termosztát napi átlaga, °C')}
-    ${box('cFok', 'Fokonap', 'Fűtési kWh / (benti + |kinti|) – kisebb = kevesebb áram ugyanakkora hőmérséklet-különbséghez')}
-    ${box('cCyc', 'Kompresszor-kapcsolások', 'Kapcsolás / üzemóra – kisebb = ritkább ki-be kapcsolás')}
-    ${box('cEff', 'Hatékonyság', '%, a táblázat képlete szerint')}
-    ${box('cCost', 'Napi költség', 'Ft')}
-    <div class="card span2">
+  const months = `<div class="card span2">
       <h2 class="ct">Havi összesítő</h2><p class="sub">Teljes rögzített időszak</p>
       <div class="tw"><table class="mt">
         <thead><tr><th>Hónap</th><th>Nap</th><th>Fogyasztás</th><th>Ebből fűtés</th><th>Ebből víz</th><th>COP</th><th>Költség</th><th>Kint átl.</th><th>Fokonap átl.</th></tr></thead>
@@ -114,11 +85,37 @@ export function html(ctx) {
           <td>${fmt(r.avg.totCopWeighted, 2)}</td><td>${fmt(r.sum.cost, 0)} Ft</td><td>${fmt(r.avg.tOut)} °C</td><td>${fmt(r.avg.fokonap, 2)}</td></tr>`).join('')}
         </tbody></table></div>
       ${D.monthRows.some(r => r.legacy) ? '<p class="muted" style="margin-bottom:0">* A hónap elején még nem volt fűtés/víz bontás, ezért a fűtés és a víz összege kevesebb az összesnél.</p>' : ''}
-    </div>
+    </div>`;
+
+  return `
+  <div class="dhead"><h1>Elemzés</h1>${chips}</div>
+  ${banners(ctx)}
+  <div class="kgrid">
+    <div class="card k"><small>Költség · ${nDays} nap</small><b>${fmt(S.sum.cost, 0)} <i>Ft</i></b><span>napi ${fmt(nDays ? S.sum.cost / nDays : null, 0)} Ft</span></div>
+    <div class="card k"><small>Fogyasztás</small><b>${fmt(S.sum.totKwh, 0)} <i>kWh</i></b><span>${fmt(S.sum.totOut, 0)} kWh hőt adott le</span></div>
+    <div class="card k"><small>Időszaki COP</small><b>${fmt(S.avg.totCopWeighted, 2)}</b><span>leadott hő / felvett áram</span></div>
+    <div class="card k"><small>Kint átlag</small><b>${fmt(S.avg.tOut)} <i>°C</i></b><span>${thermo ? `termosztát átl. ${fmt(thermo.avg)} °C` : 'termosztát: nincs adat'}</span></div>
+  </div>
+  <div class="seg g3">${GROUPS.map(([k, l]) => `<button type="button" data-g="${k}" class="${k === group ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <div class="cgrid">
+    ${group !== 'use' ? '' : `
+    ${box('cEnergy', 'Napi fogyasztás', 'kWh, fűtés és melegvíz', '', 'span2')}
+    ${box('cScatter', 'Fűtés és kinti hőmérséklet', 'Egy pont = egy nap · fűtési kWh a napi kinti átlag függvényében', insight)}
+    ${box('cCost', 'Napi költség', 'Ft')}
+    ${months}`}
+    ${group !== 'eff' ? '' : `
+    ${box('cCop', 'COP naponta', 'Leadott hő / felvett áram')}
+    ${box('cFok', 'Fokonap', 'Fűtési kWh / (benti + |kinti|) – kisebb = kevesebb áram ugyanakkora hőmérséklet-különbséghez')}
+    ${box('cEff', 'Hatékonyság', '%, a táblázat képlete szerint')}`}
+    ${group !== 'run' ? '' : `
+    ${box('cTemp', 'Hőmérsékletek', 'Kinti átlag, benti átlag és a termosztát napi átlaga, °C')}
+    ${box('cCyc', 'Kompresszor-kapcsolások', 'Kapcsolás / üzemóra – kisebb = ritkább ki-be kapcsolás')}
+    `}
   </div>`;
 }
 
 export async function mount(root, ctx) {
+  root.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => { group = b.dataset.g; ctx.go('#/dash'); }));
   root.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => { range = b.dataset.r; ctx.go('#/dash'); }));
   const D = collect(ctx);
   if (!D || !D.got.length) return;
@@ -128,7 +125,7 @@ export async function mount(root, ctx) {
     root.querySelectorAll('.box').forEach(b => { b.innerHTML = `<p class="muted">${esc(e.message)} Ellenőrizd az internetkapcsolatot.</p>`; });
     return;
   }
-  if (!root.querySelector('#cEnergy')) return; // közben elnavigáltunk
+  if (!root.querySelector('canvas')) return; // közben elnavigáltunk
   charts.splice(0).forEach(c => c.destroy());
 
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -157,7 +154,7 @@ export async function mount(root, ctx) {
   const bar = (label, data, color, stack) => ({ label, data, backgroundColor: color, stack, borderRadius: 4, borderSkipped: 'bottom',
     borderColor: C.surface, borderWidth: { top: 0, left: 0, right: 0, bottom: 2 } });
   const tip = (unit, dec = 1) => ({ callbacks: { label: c => ` ${c.dataset.label}: ${hu(c.parsed.y, dec)}${unit ? ' ' + unit : ''}` } });
-  const make = (id, cfg) => charts.push(new Chart(root.querySelector('#' + id), cfg));
+  const make = (id, cfg) => { const el = root.querySelector('#' + id); if (el) charts.push(new Chart(el, cfg)); };
   const idx = { mode: 'index', intersect: false };
 
   // 1. Napi fogyasztás: fűtés + víz egymásra, a bontás nélküli régi napok külön

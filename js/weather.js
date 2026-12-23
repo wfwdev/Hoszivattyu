@@ -6,6 +6,20 @@ import { todayStr, daysBetween } from './util.js';
 const avg = a => a.reduce((s, v) => s + v, 0) / a.length;
 const r1 = v => Math.round(v * 10) / 10;
 
+let nowCache = null;
+/** Pillanatnyi kinti hőmérséklet és páratartalom (15 percig megjegyezve) */
+export async function fetchNow() {
+  if (nowCache && Date.now() - nowCache.at < 15 * 60000) return nowCache;
+  const q = new URLSearchParams({ latitude: SETTINGS.lat, longitude: SETTINGS.lon,
+    current: 'temperature_2m,relative_humidity_2m', timezone: SETTINGS.timezone });
+  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`);
+  if (!res.ok) throw new Error(`Időjárás-API hiba (${res.status})`);
+  const c = (await res.json()).current;
+  if (c?.temperature_2m == null) throw new Error('Nincs időjárás-adat');
+  nowCache = { t: c.temperature_2m, h: c.relative_humidity_2m, at: Date.now() };
+  return nowCache;
+}
+
 export async function fetchDayWeather(date) {
   const today = todayStr();
   // Régebbi napokhoz az archív végpont, a friss napokhoz (és a maihoz) az előrejelző végpont kell

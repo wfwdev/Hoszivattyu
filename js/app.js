@@ -1,8 +1,9 @@
-// Belépési pont: adatréteg kiválasztása, útválasztás (#/week, #/day, #/settings), újrarajzolás adatváltozáskor.
+// Belépési pont: adatréteg kiválasztása, útválasztás (#/home, #/week, #/day, #/change, #/dash, #/settings), újrarajzolás adatváltozáskor.
 import { firebaseConfig, SETTINGS } from './config.js';
 import { deriveAll } from './calc.js';
 import { todayStr, nowStr, mondayOf, isDate } from './util.js';
 import * as loginView from './views/login.js';
+import * as homeView from './views/home.js';
 import * as weekView from './views/week.js';
 import * as dayView from './views/day.js';
 import * as settingsView from './views/settings.js';
@@ -25,12 +26,13 @@ let current = null;   // az aktuális nézet modulja
 let lastKey = '';     // az aktuális útvonal (újrarajzolás eldöntéséhez)
 
 function route() {
-  const [, name = 'week', arg = ''] = (location.hash || '#/week').split('/');
+  const [, name = 'home', arg = ''] = (location.hash || '#/home').split('/');
   if (name === 'day') return { view: dayView, tab: 'day', arg: isDate(arg) ? arg : todayStr() };
   if (name === 'settings') return { view: settingsView, tab: 'settings', arg: '' };
   if (name === 'change') return { view: changeView, tab: 'change', arg: '' };
   if (name === 'dash') return { view: dashView, tab: 'dash', arg: '' };
-  return { view: weekView, tab: 'week', arg: mondayOf(isDate(arg) ? arg : todayStr()) };
+  if (name === 'week') return { view: weekView, tab: 'week', arg: mondayOf(isDate(arg) ? arg : todayStr()) };
+  return { view: homeView, tab: 'home', arg: '' };
 }
 
 function render(fromData = false) {
